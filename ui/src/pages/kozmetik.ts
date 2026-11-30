@@ -288,6 +288,11 @@ function iskelet(): string {
           ${icon("sparkle")} <span>Elitra</span>
           <em class="kz-sekme-durum" id="kz-kanat-sekme-durum"></em>
         </button>
+        <!-- Skinler: üst menüde eksik olan kısım — Skin Merkezi buradan açılır -->
+        <button class="kz-sekme" data-secim="skin" role="tab">
+          ${icon("shirt")} <span>Skinler</span>
+          <em class="kz-sekme-durum" id="kz-skin-sekme-durum"></em>
+        </button>
         <div class="kz-sekme-sag" id="kz-sekme-ipucu">Atlasta ya da 3D modelin üstünde çiz</div>
       </div>
 
@@ -612,8 +617,9 @@ function secimiUygula(root: HTMLElement): void {
   }
 
   root.querySelectorAll<HTMLElement>("[data-secim]").forEach((b) => {
-    b.classList.toggle("aktif", b.dataset.secim === secili);
-    b.setAttribute("aria-selected", b.dataset.secim === secili ? "true" : "false");
+    const aktif = b.dataset.secim === secili && b.dataset.secim !== "skin";
+    b.classList.toggle("aktif", aktif);
+    b.setAttribute("aria-selected", aktif ? "true" : "false");
   });
   for (const tur of TURLER) {
     const k = root.querySelector<HTMLElement>(`#kz-${tur}-kart`);
@@ -1204,6 +1210,11 @@ function cizimDinleyicileri(root: HTMLElement): void {
 
   root.querySelectorAll<HTMLElement>("[data-secim]").forEach((b) => {
     b.addEventListener("click", () => {
+      // Skinler sekmesi: kozmetik atlası yerine Skin Merkezi sayfası açılır.
+      if (b.dataset.secim === "skin") {
+        navigate("skins");
+        return;
+      }
       secili = (b.dataset.secim as Tur) ?? "pelerin";
       secimiUygula(root);
     });

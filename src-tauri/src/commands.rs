@@ -421,7 +421,7 @@ pub async fn cmd_kozmetik_kaydet(
 
     if let Some(liste) = pelerin.as_ref() {
         if var_mi(&pelerin) {
-            let png = crate::kozmetik::atlas_png(liste)?;
+            let png = crate::kozmetik::atlas_png(liste, "pelerin")?;
             kurulum += crate::kozmetik::tum_kurulumlara_yaz("pelerin.png", &png);
             crate::guvenlik::hesap_kozmetik_yaz(&hesap_anahtari, "pelerin.png", &png);
             let _ = crate::kozmetik_katalog::ekle_veya_guncelle(
@@ -438,7 +438,7 @@ pub async fn cmd_kozmetik_kaydet(
     }
     if let Some(liste) = kanat.as_ref() {
         if var_mi(&kanat) {
-            let png = crate::kozmetik::atlas_png(liste)?;
+            let png = crate::kozmetik::atlas_png(liste, "kanat")?;
             kurulum += crate::kozmetik::tum_kurulumlara_yaz("elytra.png", &png);
             crate::guvenlik::hesap_kozmetik_yaz(&hesap_anahtari, "elytra.png", &png);
             let _ = crate::kozmetik_katalog::ekle_veya_guncelle(

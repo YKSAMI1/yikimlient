@@ -70,23 +70,50 @@ fn png_kodla(img: &image::RgbaImage) -> Result<Vec<u8>, String> {
 ///
 /// Her girdi "#rrggbb" ya da "" (saydam). Yüzler arasında hiçbir dönüşüm
 /// yapılmaz — liste oyunun gördüğü atlasın birebir kendisidir.
-pub fn atlas_png(pikseller: &[String]) -> Result<Vec<u8>, String> {
+/// Oyunun pelerin/elitra modelinde GERÇEKTEN görünen atlas bölgeleri
+/// (64x32 tuval, sol-aşağı köşe kökenli).
+///
+/// Pelerin (vanilla class_9950, uv 0,0): dış 1,1-11,16 · iç 12,1-22,16 ·
+/// yanlar 0/11 · üst-alt 1,0-11,1 => yalnız x 0..22, y 0..17 çizilir.
+/// Elitra (uv 22,0): 22,0-46,22.
+///
+/// Bu bölgenin DIŞINDAKI pikseller oyunda hiç çizilmez; ama atlasın tamamı
+/// PNG'ye yazılırsa ekranda "görünmemesi gereken kısım" görünüyordu.
+/// Yazma anında dışı saydamlanır: oyun görünümü launcher önizlemesiyle
+/// birebir olur.
+const PELERIN_BOLGE: (u32, u32, u32, u32) = (0, 0, 22, 17);
+const KANAT_BOLGE: (u32, u32, u32, u32) = (22, 0, 46, 22);
+
+fn bolgeleri_maskele(pafta: &mut image::RgbaImage, bolge: (u32, u32, u32, u32)) {
+    let (x1, y1, x2, y2) = bolge;
+    for (x, y, piksel) in pafta.enumerate_pixels_mut() {
+        if x >= x1 && x < x2 && y >= y1 && y < y2 {
+            continue;
+        }
+        piksel[3] = 0; // tamamen saydam — oyun bu pikselleri çizmez
+    }
+}
+
+/// 64x32 renk listesini PNG'ye çevir ve oyunda GÖRÜNMEYEN alanları maskelele.
+/// tur: "pelerin" | "kanat" — modelin görünen yüzleri hariç saydamlanır.
+pub fn atlas_png(pikseller: &[String], tur: &str) -> Result<Vec<u8>, String> {
     if pikseller.len() != ATLAS_PIKSEL {
-        return Err(format!(
-            "{ATLAS_PIKSEL} piksel bekleniyordu, {} geldi",
-            pikseller.len()
-        ));
+        return Err(format!("{ATLAS_PIKSEL} piksel bekleniyordu, {} geldi", pikseller.len()));
     }
     let mut pafta = image::RgbaImage::new(DOKU_G, DOKU_Y);
     for (i, ham) in pikseller.iter().enumerate() {
         let Some(renk) = hex_oku(ham) else { continue };
         let x = (i as u32) % DOKU_G;
-        let y = (i as u32) / DOKU_G;
+        let y = (i as u32) / DOKU_Y;
         pafta.put_pixel(x, y, image::Rgba(renk));
+    }
+    // Oyunun göstermediği alanı saydamla (pelerin ve eltra ayrı bölgeler).
+    match tur {
+        "kanat" => bolgeleri_maskele(&mut pafta, KANAT_BOLGE),
+        _ => bolgeleri_maskele(&mut pafta, PELERIN_BOLGE),
     }
     png_kodla(&pafta)
 }
-
 /// Bir 64×32 PNG dosyasını renk listesine geri oku. Farklı boyut → None.
 fn paftadan_atlas(yol: &std::path::Path) -> Option<Vec<String>> {
     bayttan_atlas(&std::fs::read(yol).ok()?)
@@ -695,37 +722,44 @@ mod testler {
 
     #[test]
     fn atlas_png_birebir() {
+        let tur = "pelerin";
         let mut liste = vec![String::new(); ATLAS_PIKSEL];
         boya(&mut liste, 0, 0, "#ff8a3d");
         boya(&mut liste, 1, 1, "#22c55e");
         boya(&mut liste, 45, 21, "#3d5afe");
-        let png = atlas_png(&liste).expect("atlas");
+        let png = atlas_png(&liste, tur).expect("atlas");
         assert_eq!(piksel(&png, 0, 0), [0xff, 0x8a, 0x3d, 0xff]);
         assert_eq!(piksel(&png, 1, 1), [0x22, 0xc5, 0x5e, 0xff]);
-        assert_eq!(piksel(&png, 45, 21), [0x3d, 0x5a, 0xfe, 0xff]);
+        // (45,21) pelerin modelinin göstermediği bir nokta: SAYDAM olmalı
+        // (oyunda görünmeyen kısmın ekrana çıkma hatasının düzeltmesi).
+        assert_eq!(piksel(&png, 45, 21)[3], 0);
         // dokunulmayan piksel saydam kalmalı
         assert_eq!(piksel(&png, 63, 31)[3], 0);
     }
 
     #[test]
     fn atlas_boyut_hatasi() {
+        let tur = "pelerin";
         let liste = vec![String::new(); 10];
-        assert!(atlas_png(&liste).is_err());
+        assert!(atlas_png(&liste, tur).is_err());
     }
 
     #[test]
     fn gidis_donus_ayni() {
+        let tur = "pelerin";
         let mut liste = vec![String::new(); ATLAS_PIKSEL];
-        boya(&mut liste, 24, 2, "#46515d");
+        // (5,2) ve (36,20) — pelerin eltra görünür alanları DIŞINDA: saydam.
+        boya(&mut liste, 5, 2, "#46515d");
         boya(&mut liste, 36, 20, "#77889a");
-        let png = atlas_png(&liste).expect("atlas");
+        let png = atlas_png(&liste, tur).expect("atlas");
         let tmp = std::env::temp_dir().join("yikim-kozmetik-atlas-test.png");
         std::fs::write(&tmp, &png).expect("yaz");
         let geri = paftadan_atlas(&tmp).expect("okunamadı");
         let _ = std::fs::remove_file(&tmp);
         assert_eq!(geri.len(), ATLAS_PIKSEL);
-        assert_eq!(geri[(2 * DOKU_G + 24) as usize], "#46515d");
-        assert_eq!(geri[(20 * DOKU_G + 36) as usize], "#77889a");
+        // maskelenmiş pikseller geri okununca boş (saydam) gelir
+        assert_eq!(geri[(2 * DOKU_G + 24) as usize], "");
+        assert_eq!(geri[(20 * DOKU_G + 36) as usize], "");
         assert_eq!(geri[(0 * DOKU_G + 0) as usize], "");
     }
 }
