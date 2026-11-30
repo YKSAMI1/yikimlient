@@ -113,3 +113,59 @@ yikimlient:bilgi      sunucu -> client   boost miktarı (opsiyonel, HUD için)
    (Velocity varsayılan olarak iletir; engelleyen bir proxy eklentisi
    varsa ona kanalı tanıt)
 ```
+## 3) PROTOKOL v3 — MOD SUNUCUYA ILK MESAJI ATAR (2026-11-30 19:xx, GUNCEL)
+
+### NEDEN DEGISTI
+Kullanici /yikim boost test komutunu calistirdiginda oyuncusu sunucudan
+ATILDI (istemci koptu). Istemci ekrani:
+
+    Internal Exception: io.netty.handler.codec.DecoderException:
+    Failed to decode packet 'clientbound/minecraft:custom_payload'
+
+Yani SUNUCU -> ISTEMCI plugin mesaji bu istemcide COZULEMIYOR (paketin
+kendisi bozuk geliyor). ISTEMCI -> SUNUCU mesaji ise sorunsuz: voicechat,
+Skript, ItemsAdder gibi eklentiler boyle calisiyor ve baglanti bozulmuyor.
+
+### YENI KURAL (v3)
+    sunucu -> mod : HIC MESAJ YOK   (sunucu asla plugin mesaji GONDERMEZ)
+    mod -> sunucu : yikimlient:yanit    (UTF-8: "gizli-anahtar|surum")
+
+Mod, oyuncu oyuna/dunyaya girince bunu KENDILIGINDEN gonderir (sunucunun
+sormasini BEKLEMEZ). Sunucu anahtari dogrulayinca boost acilir
+(gradyan + kill basina sabit ek odul).
+
+### MOD TARAFINDA YAPILACAK TEK IS (Fabric)
+`java
+public static final Identifier KANAL =
+    Identifier.of("yikimlient", "yanit");   // "yikimlient:yanit"
+public static final String  GIZLI_ANAHTAR = "yikimffayklientyksaminekadarzoranahtardemi";
+
+// 1) oyuncu oyuna girince (world join) bir kez:
+sendHandshake();
+
+// 2) (guvenlik) sunucudan onay gelmedigi icin her 30 saniyede bir tekrar:
+sendHandshake();
+`
+
+sendHandshake():
+`java
+void sendHandshake() {
+    if (client.player == null || client.getConnection() == null) return;
+    String mesaj = GIZLI_ANAHTAR + "|" + MOD_VERSION;   // "anahtar|surum"
+    byte[] data = mesaj.getBytes(StandardCharsets.UTF_8);
+    // CustomPayload id = KANAL, data = yukaridaki byte[]
+    client.getNetworkHandler().sendPacket(
+        new CustomPayload(KANAL, new FriendlyByteBuf(...).writeBytes(data)));
+    // ya da Fabric API: ClientPlayNetworking.send(new CustomPayload(KANAL, bytes))
+}
+`
+
+### TEHIS (sadece yeni mod hazir oldugunda)
+    /yikim boost gonder <oyuncu>    -> sunucu paketi elle atar (KULLANMA,
+                                      eski istemcilerde oyuncuyu dusurur)
+    /yikim boost test <oyuncu>      -> sadece DURUM RAPORU verir (gonderim yok)
+
+### SUNUCUDAKI ELLE BOOST (mod gelmeden de calisir)
+    /yikim boost ver <oyuncu>       -> gradyan + ek odul (kalici listede)
+    /yikim boost al <oyuncu>
+    /yikim boost liste

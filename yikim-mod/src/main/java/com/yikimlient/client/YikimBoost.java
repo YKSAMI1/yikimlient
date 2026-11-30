@@ -4,6 +4,7 @@ import java.util.function.Function;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.class_2960;
+import net.minecraft.class_310;
 import net.minecraft.class_8710;
 import net.minecraft.class_9129;
 import net.minecraft.class_9139;
@@ -159,13 +160,41 @@ public final class YikimBoost {
 
     /** YikimClient.tick'ten çağrılır: bekleyen yanıt denemelerini sayar. */
     public static void tick() {
-        if (geriSayim > 0) {
-            --geriSayim;
-            if (geriSayim == 0) {
+        try {
+            final class_310 client = class_310.method_1551();
+            final boolean oyunda = client != null && client.field_1724 != null;
+            if (oyunda && !oyundaydi) {
+                // v3: sunucu sormadan da ilan et (sunucu bu kanalı zaten dinliyor).
+                oyundaydi = true;
+                denemeSayisi = 0;
+                cevabiGonder();
+                yenidenSayac = 600; // ~30 sn
+            }
+            else if (!oyunda && oyundaydi) {
+                oyundaydi = false;
+            }
+            if (geriSayim > 0) {
+                --geriSayim;
+                if (geriSayim == 0) {
+                    cevabiGonder();
+                }
+                return;
+            }
+            if (oyundaydi && --yenidenSayac <= 0) {
+                yenidenSayac = 600; // ~30 sn tekrar
+                denemeSayisi = 0;
                 cevabiGonder();
             }
         }
+        catch (Throwable ignored) {
+            // tick'te asla patlamayalım
+        }
     }
+
+    /** Dünyada mıyız (her tick'te bir kez kontrol edilir). */
+    private static boolean oyundaydi;
+    /** Yeniden ilan sayacı (tick). */
+    private static int yenidenSayac;
 
     /** Boost bilgisini HUD bildirimi olarak göster (sık yazma, değiştiğinde bak). */
     private static void bilgiGoster(int ekOdul, String mesaj) {
@@ -188,15 +217,26 @@ public final class YikimBoost {
         YikimMetrics.notify(satir.toString());
     }
 
-    /** UTF-8 metin taşıyan codec — aynı sınıf farklı kanallarda kullanılır. */
+    /**
+     * UTF-8 metin taşıyan codec — aynı sınıf farklı kanallarda kullanılır.
+     *
+     * <p>KRİTİK (v1.38.5): bu codec eskiden {@code readUtf/writeUtf} kullanıyordu.
+     * Sunucu (Paper/Bukkit eklentisi) plugin mesajına <b>çıplak UTF-8 byte</b>
+     * yazıyor ({@code anahtar.getBytes(UTF_8)}) — uzunluk öneki YOK. Biz varint
+     * uzunluk okumaya çalışınca ilk byte'i veri sanıp
+     * {@code DecoderException: custom_payload} hatası veriyor ve İSTEMCİ
+     * DÜŞÜYORDU. Artık iki taraf da çıplak byte yazıp okuyor.
+     */
     private static <T extends class_8710 & Metinli> class_9139<class_9129, T> metinCodec(Function<String, T> kurucu) {
         return new class_9139<class_9129, T>() {
             public T decode(class_9129 buf) {
-                return kurucu.apply(buf.method_10800(32767));
+                byte[] bayt = new byte[buf.readableBytes()];
+                buf.readBytes(bayt);
+                return kurucu.apply(new String(bayt, java.nio.charset.StandardCharsets.UTF_8));
             }
 
             public void encode(class_9129 buf, T payload) {
-                buf.method_10788(payload.metin(), 32767);
+                buf.writeBytes(payload.metin().getBytes(java.nio.charset.StandardCharsets.UTF_8));
             }
         };
     }
