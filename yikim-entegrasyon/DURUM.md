@@ -35,6 +35,11 @@
 - Mod sürümü aracın (mod-yayinla.ps1) kendi artırma kuralıyla 1.38.1 seçildi;
   `gradle.properties` ve `YikimClient.MOD_VERSION` aynı değerde tutuldu.
 
+## Pratik durum (mod gelene kadar)
+- Elle boost aktif: /yikim boost ver <oyuncu> → gradyan + ek ödül anında.
+- Kalıcı liste: plugins/YikimFFA/boost-kullanicilar.yml.
+- Otomatik doğrulama için modun kanalını ilan etmesi şart (MESAJLAR.txt son yazı).
+
 ## Kararlaştırılmış olanlar
 1. Ek ödül **SABİT ₺** (`boost.ek-odul`, varsayılan 50), çarpan yok.
 2. Kullanıcı **gizli anahtarı** atayacak (plugin: `boost.gizli-anahtar`; modda aynı yazı).

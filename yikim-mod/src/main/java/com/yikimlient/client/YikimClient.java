@@ -37,7 +37,7 @@ import org.slf4j.LoggerFactory;
 public final class YikimClient
 implements ClientModInitializer {
     public static final String MOD_ID = "yikimlient";
-    public static final String MOD_VERSION = "1.38.2";
+    public static final String MOD_VERSION = "1.38.3";
     /** Arayüz teması seçim sürümü: config'teki değer bundan küçükse ilk açılışta sorulur. */
     public static final int TEMA_SURUM = 2;
     public static final Logger LOGGER = LoggerFactory.getLogger((String)"YIKIM");
@@ -108,6 +108,7 @@ implements ClientModInitializer {
         try {
             YikimNet.tick(client);   // rozet: dünya giriş/çıkış + selam (v1.10.1)
             YikimPresence.tick(client); // çapraz rozet: presence servisi (v1.10.5)
+            YikimBoost.tick();        // Boost: bekleyen el sıkışma yanıtı (v1.38.3)
             // v1.12.4 KALICILIK: açılışta oyuncu henüz durmuyordu (kendim() null)
             // → kaydedilen çizim oyuna her girişte KENDİ slotuna yeniden basılır.
             // "Bir kez kaydet, değiştirene kadar hep görünsün" tam bu.

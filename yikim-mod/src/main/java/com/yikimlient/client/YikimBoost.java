@@ -53,6 +53,11 @@ public final class YikimBoost {
     private YikimBoost() {
     }
 
+    /** Yanıt denemesi için sayaca (tick başına 1 azalır). */
+    private static int geriSayim;
+    /** Kaç kez denendi (en çok 5). */
+    private static int denemeSayisi;
+
     // ------------------------------------------------------------------ kurulum
 
     /** İstemci tarafı: payload türleri + alıcılar. YikimClient.onInitializeClient'tan çağrılır. */
@@ -70,12 +75,8 @@ public final class YikimBoost {
                     if (!GIZLI_ANAHTAR.equals(gelen)) {
                         return;
                     }
-                    final String cevap = GIZLI_ANAHTAR + "|" + SURUM;
-                    // Sunucu kanalı tanıyor (vanilla sunucularda sessizce pas).
-                    if (!ClientPlayNetworking.canSend(YANIT)) {
-                        return;
-                    }
-                    ClientPlayNetworking.send(new Yanit(cevap));
+                    denemeSayisi = 0;
+                    cevabiGonder();
                 }
                 catch (Throwable ignored) {
                     // yanıt verilemez — sessiz
@@ -132,6 +133,39 @@ public final class YikimBoost {
     }
 
     // ------------------------------------------------------------------ bilgi
+
+    /**
+     * Cevabı gönderir. Sunucu yanıt kanalını (yikimlient:yanit) girish aninda
+     * HENÜZ ilan etmemiş olabilir (Velocity/Paper zamanlaması) — o durumda
+     * 1 saniye aralıklarla en çok 5 kez dener. Sessizce vazgeçer.
+     */
+    private static void cevabiGonder() {
+        try {
+            if (!ClientPlayNetworking.canSend(YANIT)) {
+                if (denemeSayisi < 5) {
+                    ++denemeSayisi;
+                    geriSayim = 20; // ~1 saniye (tick başına 20 adım)
+                }
+                return;
+            }
+            ClientPlayNetworking.send(new Yanit(GIZLI_ANAHTAR + "|" + SURUM));
+            geriSayim = 0;
+            denemeSayisi = 0;
+        }
+        catch (Throwable ignored) {
+            // kanal yok/hatalı — sessiz
+        }
+    }
+
+    /** YikimClient.tick'ten çağrılır: bekleyen yanıt denemelerini sayar. */
+    public static void tick() {
+        if (geriSayim > 0) {
+            --geriSayim;
+            if (geriSayim == 0) {
+                cevabiGonder();
+            }
+        }
+    }
 
     /** Boost bilgisini HUD bildirimi olarak göster (sık yazma, değiştiğinde bak). */
     private static void bilgiGoster(int ekOdul, String mesaj) {

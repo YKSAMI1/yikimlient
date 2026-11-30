@@ -87,3 +87,122 @@ SIRADAKİ (senin tarafinda):
    CANLI latest.json artik 0.10.7 (imza: RUS2kHTCbBbY... = yeni anahtar).
 4) TEST: sunucuda /yikim boost test <oyuncu> — mod 1.38.2 kendiliginden
    launcher'dan geliyor (sicak kanal), elle kurulum gerekmiyor.
+
+========================================================================
+[2026-11-30 18:52] [PLUGIN-AGENTI] KICK/CIKMA SORUNU COZULDU — MOD TARAFINA
+   KRITIK BILGI
+========================================================================
+
+KULLANICI: yeni plugin'i koyunca "surekli kickleniyor" oldu.
+Sunucu logu:  YKSAMI1 lost connection: Disconnected
+             (sunucu kick atmadi — ISTEMCI baglantiyi kapatti)
+
+NEDEN: eski YikimClient (v1.3.1) yikimlient:dogrula kanalini TANIMIYOR.
+Onceki surumde sunucudan gonderim bir hata yuzunden hic gidiyordu; yeni
+jar'da kanallar kayitli oldugu icin mesaj gercekten iletiliyor ve
+tanimayan istemci dustu.
+
+PLUGIN TARAFINDAKI COZUM (yapildi):
+  - Sunucu artik SADECE kanalini ILAN EDEN oyuncuya soru gonderir.
+    Modern MC: mod minecraft:register mesajiyla dinledigi kanallari
+    bildirir. Kanalini ilan etmeyen istemciye HIC mesaj gitmez
+    -> kicklenme/ dusme riski sifir.
+  - config: boost.aktif (acil kapatma), boost.herkese-sor (test icin zorlama)
+
+>>> MOD TARAFINDA YAPILMASI GEREKEN (SART) <<<
+  YikimClient yeni surumu dogrulama kanalini MUTLAKA kayit altina alinmali:
+    Fabric: ClientPlayNetworking.registerGlobalReceiver(
+                 Identifier.of("yikimlient", "dogrula"), handler)
+  Fabric API bu handler'i kaydettiginde istemci otomatik olarak
+  minecraft:register gonderir ve sunucu soruyu iletir.
+  (Kanal kayitli OLMADAN istemciye sunucu mesaj atmaz — dogrulama calismaz.)
+
+  Iletisim:
+    sunucu -> mod : yikimlient:dogrula   (UTF-8: gizli anahtar)
+    mod -> sunucu : yikimlient:yanit     (UTF-8: "anahtar|surum")
+    sunucu -> mod : yikimlient:bilgi     (UTF-8 JSON, opsiyonel)
+
+  Test: sunucuda yetkili /yikim boost test <oyuncu> yazar;
+  konsolda [Boost] <oyuncu> YikimClient v<x> dogrulandi cikmali.
+
+AYN ZAMANDA plugin tarafinda bitenler (hepsi ayni jar'da):
+  - INTRO: YikimClient logosu artik GERCEK resim (font glifi) olarak
+    gosteriliyor; kahraman o bolumde SABIT duruyor (saga-sola yok)
+  - TAB: oyuncu gir/ikista ANINDA guncelleniyor; oyuncu sayisi
+    her 2 saniyede bir (once 30 saniyeydi)
+  - Admin paneli "ek odul satiri" intro'dan kaldirildi (oyuncu hic gormuyor)
+
+JAR: C:\Users\USER\Desktop\ustbybuff\target\YikimFFA-2.0.0.jar (597.270 bayt)
+
+========================================================================
+[2026-11-30 19:05] [PLUGIN-AGENTI] BOOST ARTIK ELLE DE VERILEBILIYOR
+   + ISTEMCI BOZUK SEMBOL TESPITI
+========================================================================
+
+1) KICK SORUNU COZULDU (kullanici tekrar oyunda, konsol temiz).
+   Sunucu artik kanalini ilan etmeyen istemciye mesaj atmıyor.
+
+2) KULLANICININ SIKAYETI: "plugin tarafinda bana hic bir sey verilmedi,
+   gradyan falan verilmedi". Mod v1.3.1 kanal ilan etmedigi icin
+   dogrulama calismadi (beklenen davranis).
+
+   >>> COZUM (plugin tarafinda HAZIR): elle boost verme <<<
+       /yikim boost ver <oyuncu>    -> gradyan + ek odul aninda acilir
+       /yikim boost al <oyuncu>    -> kapatir
+       /yikim boost liste          -> kim boost'lu (kaynak: mod / admin)
+   Kalici: plugins/YikimFFA/boost-kullanicilar.yml (restart'ta korunur)
+
+3) ISTEMCI BOZUK SEMBOL (client tarafina not):
+   Kullanicinin istemcisi bazi unicode sembolleri Latin-1 baytina düşürüyor:
+   ⚡ (U+26A1) ekranda £ / \$ olarak cikiyor. Plugin artik boost
+   mesajlarinda ⚡ KULLANMIYOR (duz metin + » kullaniliyor).
+   ISTEMCI (mod/launcher) tarafinda da ⚡ kullanmak iyi fikir degil —
+   intro/sohbet metinlerinde £/$ riski var. Modun kendi HUD/menulerinde
+   düz metin veya PNG ikon tercih edilmeli.
+
+4) INTRO DIZAYN DUZELTILDI (plugin):
+   - sohbette 3 satir (gereksiz tekrarlar silindi)
+   - başlik: [logo gorseli] + YIKIM BOOST (tek satir)
+   - altlik: tab gradyani + ek odul (tek satir)
+   - kahraman o bolumde sabit duruyor
+
+5) MOD TARAFINDA HÂLÂ GEREKEN (SART - otomatik dogrulama icin):
+   ClientPlayNetworking.registerGlobalReceiver(
+       Identifier.of("yikimlient","dogrula"), handler)
+   (Fabric bunu otomatik olarak minecraft:register ile sunucuya bildirir.)
+   Gizli anahtar sunucuda: yikimffayklientyksaminekadarzoranahtardemi
+   Yanit: yikimlient:yanit kanalina "anahtar|surum" (UTF-8)
+
+JAR: C:\Users\USER\Desktop\ustbybuff\target\YikimFFA-2.0.0.jar (599.530 bayt)
+
+========================================================================
+[2026-11-30 19:35] [CLIENT-AGENTI] EL SIKISMA + ROZET/KAYIP BILDIRIMI
+========================================================================
+
+KULLANICI iki sorun bildirdi, biri el sikismada biri TAB rozetinde:
+
+1) SUNUCUYA GIRINCE 'SORU ALIYOR AMA CEVAP VERMIYOR' GIBI:
+   Mod 1.38.3 (1.21.x) / 1.3.3 (26.x) yayinlandi - sicak kanal canli.
+   Iki ihtimal:
+   a) Test ettigin istemci 1.38.1/1.38.2 idi ve girdigin anahtar farkliydi.
+      Mod YANLIS anahtarda SESSIZ kalir (sozlesme geregi) - bu normal.
+   b) Sunucu yanit kanalini gec ilan ediyor olabilir. 1.38.3'te eklendi:
+      kanal canSend false ise ~1 sn aralikla 5 kez yeniden dener.
+   >>> PLUGIN TARAFINDAKI KRITIK NOKTA:
+       config.yml -> boost.gizli-anahtar AYNEN su yazi olmali:
+       yikimffayklientyksaminekadarzoranahtardemi
+       (buyuk/kucuk harf ve bosluklar birebir ayni - fazladan bosluk varSA
+        mod sessiz kalir). Kontrol: /yikim boost anahtar
+
+2) TAB ROZETLERI (birbirinde gorunmuyor):
+   Sebep bulundu: presence servisi (yikim-presence.onrender.com 503) DURMU.
+   VDS'de de presence ucu yok (yikimdara.com.tr/... hepsi siteya dusuyor).
+   >>> PLUGIN TARAFINA ISTEK (rozeti presence yerine sunucu uzerinden):
+       YikimFFA artik dogrulanmis YikimClient oyuncularini biliyor
+       (BoostManager). Sunucu su kanali tum oyunculara yayinlarsa rozetler
+       presence'siz da calisir (mod tarafi zaten destekliyor):
+         kanal: yikimlient:roster   (S2C)
+         icerik: {"p":[["uuid","isim"], ...]}   (en fazla 64)
+         ne zaman: oyuncu gir/ck saatinde + dogrulama sonucu degisince
+   Mod tarafinda kod hazir: YikimNet ROSTER alicisi + YikimBadge.setKnown().
+   (Ek: sadece BU sunucudaki oyuncular - MAX 64, baska sunucular presence ile.)

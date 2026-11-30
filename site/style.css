@@ -879,3 +879,18 @@ h1 {
   .shot:hover img, .shot:hover { transform: none; }
 }
 
+
+
+/* ---------- ZORUNLU GUNCELLEME NOTU (v0.10.7 - imza anahtari degisti) ---------- */
+.update-note {
+  display: flex; flex-direction: column; gap: 6px;
+  max-width: 560px; margin: 0 0 22px; padding: 14px 16px;
+  border: 1px solid rgba(249, 115, 22, 0.45);
+  border-radius: 14px;
+  background: rgba(249, 115, 22, 0.12);
+  color: var(--text, #e8e8ec);
+}
+.update-note b { font-size: 15px; color: #f97316; letter-spacing: -0.01em; }
+.update-note span { font-size: 13px; line-height: 1.5; color: var(--muted, #a1a1ab); }
+.update-note b:last-of-type { color: var(--text, #e8e8ec); }
+
