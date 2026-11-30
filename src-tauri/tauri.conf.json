@@ -86,7 +86,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQwNDk2OUEzMTE4NThGNTIKUldSU2o0VVJvMmxKMFBEUjFLUnFUdHR4VS8wVFJ2Vi9IaFdjeS9VblNCTy9KVHViWmxNblhUV1kK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQ4RDgxNjZDQzI3NDkwQjYKUldTMmtIVENiQmJZMkZuMCt0NDc0M3Z0QnJNZkVIYllhamtyODY3ejRwR293c3lnRUVpV2t0N04K",
       "endpoints": [
         "https://github.com/YKSAMI1/yikimlient/releases/latest/download/latest.json"
       ],

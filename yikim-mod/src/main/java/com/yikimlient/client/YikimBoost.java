@@ -37,7 +37,7 @@ public final class YikimBoost {
      *
      * <p>NOT: Bu anahtar log'a/sohbete YAZILMAZ.
      */
-    public static final String GIZLI_ANAHTAR = "ANAHTAR-BURAYA";
+    public static final String GIZLI_ANAHTAR = "yikimffayklientyksaminekadarzoranahtardemi";
 
     /** Mod sürümü — cevabın sürüm kısmı. {@link YikimClient#MOD_VERSION}. */
     public static final String SURUM = YikimClient.MOD_VERSION;
