@@ -65,11 +65,10 @@
 :root[data-world="modern"] .rail-flex,
 :root[data-world="modern"] .rail-item .ri-icon { display: none; }
 
-/* yalnız beş sekme: Oyna · Kozmetik · Modlar · Haberler · Ayarlar */
-/* Skin merkezi modern gezinmede kapalı (kozmik menü zaten var);
-   MOD PAKETLERİ (instances) sekme olarak GÖRÜNÜR — kullanıcı mod paketini
-   buradan bulamazsa kafası karışıyordu. */
-:root[data-world="modern"] .rail-item[data-page="skins"] { display: none; }
+/* Modern gezinme sırası: Oyna · Paketler · Kozmetik · Skinler · Modlar ·
+   Haberler · Ayarlar. Skinler sekmesi kullanıcı isteği üzerine AÇIK. */
+/* Skinler: kullanici istedigi icin modern gezinmede de GORUNUR (skin merkezi). */
+:root[data-world="modern"] .rail-item[data-page="skins"] { order: 3.5; }
 :root[data-world="modern"] .rail-item[data-page="home"] { order: 1; }
 :root[data-world="modern"] .rail-item[data-page="instances"] { order: 2; }
 :root[data-world="modern"] .rail-item[data-page="kozmetik"] { order: 3; }

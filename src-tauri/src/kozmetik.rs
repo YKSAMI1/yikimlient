@@ -104,7 +104,7 @@ pub fn atlas_png(pikseller: &[String], tur: &str) -> Result<Vec<u8>, String> {
     for (i, ham) in pikseller.iter().enumerate() {
         let Some(renk) = hex_oku(ham) else { continue };
         let x = (i as u32) % DOKU_G;
-        let y = (i as u32) / DOKU_Y;
+        let y = (i as u32) / DOKU_G;
         pafta.put_pixel(x, y, image::Rgba(renk));
     }
     // Oyunun göstermediği alanı saydamla (pelerin ve eltra ayrı bölgeler).

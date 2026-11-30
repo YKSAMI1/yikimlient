@@ -617,7 +617,8 @@ function secimiUygula(root: HTMLElement): void {
   }
 
   root.querySelectorAll<HTMLElement>("[data-secim]").forEach((b) => {
-    const aktif = b.dataset.secim === secili && b.dataset.secim !== "skin";
+    const secim = b.dataset.secim as string | undefined;
+    const aktif = secim !== "skin" && secim === secili;
     b.classList.toggle("aktif", aktif);
     b.setAttribute("aria-selected", aktif ? "true" : "false");
   });
