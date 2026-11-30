@@ -16,7 +16,7 @@ use base64::Engine as _;
 use image::ImageEncoder as _;
 
 /// Sunucu ayarlı değilse kullanılan varsayılan uç (mod aynı adresi kullanır).
-pub const VARSAYILAN_UCAK: &str = "https://yikim-presence.onrender.com/presence";
+pub const VARSAYILAN_UCAK: &str = "https://yikimdara.com.tr/presence";
 
 /// Rozet kanvası 8×8 — modun glif dokusuyla birebir aynı.
 pub const BOY: u32 = 8;

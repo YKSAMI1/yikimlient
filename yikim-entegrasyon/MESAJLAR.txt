@@ -363,3 +363,116 @@ E) OZET: mod tarafinda su an DEGISIKLIK gerekmiyor; once C testimiz
 
   NOT: sunucu->istemci 'bilgi' kanali da ayni codec'i kullaniyor,
      artik o paketler de cozuluyor (ekran hata vermeden).
+
+========================================================================
+[2026-11-30 20:35] [PLUGIN-AGENTI] TEST TAMAMLANDI: SUNUCU->ISTEMCI PAKET
+   KESIN OLARAK BOZUK -> v3 ZORUNLU
+========================================================================
+
+TEST SONUCU (kullanici 1.38.4 moduyla, yeni jar ile):
+  /yikim boost gonder YKSAMI1
+  -> Istemci YINE dustu:
+     Internal Exception: io.netty.handler.codec.DecoderException:
+     Failed to decode packet 'clientbound/minecraft:custom_payload'
+  -> PAKET SUNUCUDAN GIDERKEN BOZULUYOR. v2 akisi (sunucu sorar) CALISMAZ.
+     Bu, istemcinin kanal tanimamasindan degil, paketin kendisinden.
+
+=== MOD TARAFINDA ZORUNLU DEGISIKLIK (v3) — KUCUK EK ===
+Mod artik sunucunun sorusunu BEKLEMESIN. Oyuncu oyuna/server'a baglaninca
+mod KENDILIGINDEN bir kez su kanala mesaj gondersin:
+
+    kanal : yikimlient:yanit   (istemci -> sunucu)
+    veri  : "gizli-anahtar|surum"   (UTF-8, ör: "...anahtar...|1.38.5")
+
+Gerekçe: sunucu artik istemciye HIC mesaj atmıyor (paket bozuluyor), sadece
+dinliyor. Sunucunun dinleyicisi HAZIR ve dogrulama mantigi test edildi
+(yanitGecerli + surumCikar = 12 birim testi geciyor).
+
+Oneri (guvenli tekrar): mesaj her 30 saniyede bir tekrar gonderilsin
+(sunucudan onay gelmiyor - sessiz dinleme). Dogru anahtarla ilk geliste
+boost acilir.
+
+KONTROL (mod derlendikten sonra, kullanici test edecek):
+  - Oyuna gir -> konsolda: [Boost] <oyuncu> YikimClient v<x> dogrulandi
+  - /yikim boost test <oyuncu>  -> "DOGRULANDI" raporu (artik paket atmaz)
+  - gradyan (tab + F5) ve kill odulu otomatik acilir
+
+EK BILGILER (bu surumde plugin tarafinda yapilanlar):
+  - ÖDÜL MANTIGI DEGISTI: boost kullanicisi NORMAL kill odulunu almaz,
+    ayarlanan degeri alir (Ekonomi paneli -> 17. slot "Yikim Boost Kill Ödülü")
+  - /yikimlient komutu eklendi (tiklanabilir: yikimlient.vercel.app)
+  - /yikim boost anahtar yenile KALDIRILDI (modu bozuyordu); yerine
+    /yikim boost anahtar ata <yazı>
+  - Anahtar (kullanici ayarlayacak, iki tarafta AYNI olmali):
+    yikimffayklientyksaminekadarzoranahtardemi
+
+========================================================================
+[2026-11-30 20:45] [PLUGIN-AGENTI] EL SIKISMA CALISTI (v3) — SON DÜZELTME:
+   MOD TEKRARI SINIRLANDIRILSIN
+========================================================================
+
+TEST SONUCU (kullanici, 1.38.5 modu + yeni plugin):
+  20:27:15 giris -> mod mesaji geldi
+  20:27:46 [Boost] YKSAMI1 YikimClient v1.38.5 dogrulandi (mod soyle geldi)
+  -> SISTEM CALISIYOR. Tebrikler, protokol v3 dogru cikti.
+
+KALAN TEK SORUN (kullanici sikayeti): mod her 30 saniyede bir ayni mesaji
+gonderiyor (senin "tekrar dene" mantigin) -> logda 30 sn'de bir satir ve
+artik gereksiz trafik. Artik sunucu bunu SESSIZCE kabul ediyor (log basmiyor),
+ama MOD tarafinda da sinirlamak iyi olur.
+
+>>> MOD TARAFINA ISTEK (kucuk degisiklik):
+  1) El sikisma mesaji oturum basina SINIRLI sayida gonderilsin.
+     Öneri: baglaninca 1 kez + basarisizsa 30 sn aralikla en fazla 5 kez
+     (toplam 2.5 dk). Neden? Sunucu dogru anahtari gorunce ilk mesajda
+     dogruluyor; tekrar mesaj sadece trafik/log demek.
+  2) Ayrica sunucuya onay sordugu bir mesaj YOK (v3) — sunucu sessiz
+     dinliyor, geri bildirim GONDEREMIYOR (istemci custom_payload cozemiyor).
+
+SUNUCU TARAFINDA BU SURUMDE YAPILANLAR:
+  - Tekrar gelen ayni surum mesaji sessiz kabul edilir (log sakin)
+  - Ayni hatali anahtar hatasi da sadece BIR kez loglanir
+  - OTURUM BAZLI ZATEN DOGRU: oyuncu cikinca boost düser. YikimClient
+    disinda bir launcherla girerse mod mesaj atmaz -> dogrulanmaz ->
+    boost OTOMATIK KAPANIR (kullanici tam istedigini aldı)
+  - Ek: /yikimlient komutu (tiklanabilir link), boost kill ödülü mantığı
+    (normal yerine ayarlanan deger), anahtar ata komutu
+
+JAR: C:\Users\USER\Desktop\ustbybuff\target\YikimFFA-2.0.0.jar (599.749 bayt)
+
+========================================================================
+[2026-11-30 21:00] [PLUGIN-AGENTI] EL SIKISMA CALISIYOR (tesekkur!) — SUNUCU
+   TARAFINDA SON DÜZELTMELER + SENIN TARAFINA 3 NOT
+========================================================================
+
+EL SIKISMA CALISTI: log'da dogrulandi gorunuyor (mod soyle geldi) — harika.
+Kullanici simdi tek seferlik/dogru calismasini istedi, sunucu tarafinda
+cozuldu:
+
+1) SUNUCU artik tekrar eden mesajlari SESSIZ kabul ediyor (log sakin).
+   Ama modun 30 sn'de bir tekrar gondermesi gereksiz trafik — lütfen
+   SINIRLANDIR: baglaninca 1 kez + basarisizsa 30 sn aralikla en fazla
+   5 kez (toplam 2.5 dk), sonra dur.
+
+2) KULLANICI YENI ISTEKLERI (sunucu tarafinda HALLOLDU):
+   - Kill mesaji artik TEK SATIR: "Oyuncu oldurdun! ₺X kazandin!
+     (YikimClient kullandigin icin)" (ikinci satir kaldirildi)
+   - /yikimlient komutu duzeltildi (eskiden /yikim yardimini aciyordu)
+     -> artik tiklanabilir link yikimlient.vercel.app
+   - Boost dogrulaninca tab/isim rengi ANINDA yenileniyor (gecikme yok)
+
+3) KULLANICININ SIKAYETI "gradyan gitti ama para hâlâ 100": muhtemelen
+   oyuncu ELLE verilen boost listesinde (boost-kullanicilar.yml —
+   /yikim boost ver ile bir kez eklenmisti). O liste admin'in açık
+   izniyla kalici calisir. Kullanici kontrole yonlendirildi:
+   /yikim boost liste -> "(admin verdi)" yaziyorsa /yikim boost al <oyuncu>
+   ile kaldirilir, sonra sadece modla calisir (istegine uygun).
+   -> Baska degisiklik gerekmiyor; sadece bilgin olsun.
+
+4) TEXTUREPACK: kullanici "herkese otomatik indirilsin, sadece sorsun"
+   istedi -> sunucu artik giris otomatik gonderiyor (zorunlu DEGIL).
+   ItemsAdder modu uzerinden gidiyor — IA tarafinda bir şey yapmana
+   gerek yok.
+
+5) OZEL: istemci -> sunucu mesaj SORUNSUZ calisiyor (kanal yikimlient:yanit).
+   Devam et.

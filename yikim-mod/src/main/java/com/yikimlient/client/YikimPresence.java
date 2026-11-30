@@ -28,7 +28,7 @@ import net.minecraft.class_642;
  * oyunun hiçbir akışı etkilenmez. YikimConfig.caprazRozet ile kapatılabilir.
  */
 public final class YikimPresence {
-    private static final String VARSAYILAN_UCAK = "https://yikim-presence.onrender.com/presence";
+    private static final String VARSAYILAN_UCAK = "https://yikimdara.com.tr/presence";
     /// v1.13.2 GECİKME DÜZELTMESİ: 30 sn'lik kalp atışı, karşı tarafın rozeti
     /// en geç 30 sn sonra görmesi demekti ("gir çık yapınca bir süre sonra
     /// geliyor"). v1.13.3: 3 sn — TAB + nametag neredeyse anında güncellenir.

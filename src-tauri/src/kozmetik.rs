@@ -28,7 +28,7 @@ pub const DOKU_Y: u32 = 32;
 pub const ATLAS_PIKSEL: usize = (DOKU_G * DOKU_Y) as usize;
 
 /// Sunucu ayarlı değilse kullanılan varsayılan uç (mod aynı adresi kullanır).
-pub const VARSAYILAN_UCAK: &str = "https://yikim-presence.onrender.com/presence";
+pub const VARSAYILAN_UCAK: &str = "https://yikimdara.com.tr/presence";
 
 /// Presence uç noktası: config'te geçerli bir http(s) adresi varsa o.
 pub fn ucak(cfg: &crate::config::YikimConfig) -> String {
