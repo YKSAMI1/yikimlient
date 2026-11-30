@@ -60,3 +60,20 @@
 8. /intro test → finalde Yıkım Boost bölümünü + logoyu gör
 9. Ekonomi admin paneli → 17. slot → ek ödülü değiştir → her yerde yeni miktarı gör
 ```
+
+## 2026-11-30 (ikinci tur) — gizli anahtar + imza anahtarı + Linux
+- **Gizli anahtar entegre edildi:** `YikimBoost.GIZLI_ANAHTAR` =
+  `yikimffayklientyksaminekadarzoranahtardemi` (kullanıcının verdiği).
+  Mod yeniden derlendi: **1.21.x 1.38.2 / 26.x 1.3.2** → sıcak kanal canlı.
+- **Yeni Tauri imza anahtarı üretildi** (eskisi kayıptı):
+  `C:\Users\USER\.yikimlient\tauri-signing.key` (+`.pub`).
+  `tauri.conf.json` pubkey buna göre değişti; GitHub secret
+  `TAURI_SIGNING_PRIVATE_KEY` de yeni anahtarla güncellendi (CI imzaları da doğru).
+- **Launcher 0.10.7: Windows + Linux (AppImage/deb) imzalı olarak yayında.**
+  Release: `github.com/YKSAMI1/yikimlient/releases/tag/v0.10.7`
+  (Windows yerelde derlendi, Linux GitHub CI'da — var olan `build.yml`).
+  `yayin/v0.10.7/` (latest.json 3 platform + imzalar, RELEASE-NOTES, SHA256SUMS).
+- **Canlı `latest.json` 0.10.7'ye alındı** (tüm platform imzaları geçerli).
+- **DİKKAT:** imza anahtarı değiştiği için önceki sürümleri kullanan
+  kullanıcıların **bir kez elle kurmaları** gerekir; sonra otomatik
+  güncelleme çalışır (bu da notlara yazıldı).

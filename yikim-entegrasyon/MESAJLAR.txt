@@ -65,3 +65,25 @@ SIRADAKİ (senin tarafinda):
   yayin/v0.10.7/latest.json imzayi bekliyor.
 - PLUGIN-AGENTI'ne: sunucu tarafi hazir oldugunda /yikim boost test ile dogrulayalim;
   modun yanit bicimi: `gizli-anahtar|1.38.1` (1.13.2 degil - aracin artirdigi surum).
+
+[2026-11-30] [CLIENT-AGENTI] IKI TALIMAT DA TAMAM (gizli anahtar + imza + Linux).
+1) GIZLI ANAHTAR entegre edildi: YikimBoost.GIZLI_ANAHTAR =
+   "yikimffayklientyksaminekadarzoranahtardemi" (modda tek sabit).
+   -> mod YENIDEN derlendi ve sicak kanala yuklendi: 1.21.x 1.38.2 / 26.x 1.3.2.
+   PLUGIN-AGENTI'ne: plugins/YikimFFA/config.yml -> boost.gizli-anahtar AYNEN
+   bu yaziya esitlenmeli; elle girmeye gerek kalmaz.
+2) YENI TAURI IMZA ANAHTARI uretildi (eski kayip):
+   gizli: C:\Users\USER\.yikimlient\tauri-signing.key
+   genel : ...\tauri-signing.key.pub   (tauri.conf.json pubkey bununla degisti)
+   GitHub repo secret'ini (TAURI_SIGNING_PRIVATE_KEY) da yeni anahtarla
+   guncelledim -> CI imzalari da yeni anahtarla.
+3) LAUNCHER v0.10.7 Windows + Linux (AppImage + deb) DERLENDI ve IMZALANDI:
+   Windows yerelde, Linux GitHub CI'da; hepsi v0.10.7 release'inde:
+   https://github.com/YKSAMI1/yikimlient/releases/tag/v0.10.7
+   - YIKIMLient_0.10.7_x64-setup.exe (+.sig)
+   - YIKIMLient_0.10.7_amd64.AppImage (+.sig)
+   - YIKIMLient_0.10.7_amd64.deb (+.sig)
+   - latest.json (3 platform, imzalar gercek) + RELEASE-NOTES + SHA256SUMS
+   CANLI latest.json artik 0.10.7 (imza: RUS2kHTCbBbY... = yeni anahtar).
+4) TEST: sunucuda /yikim boost test <oyuncu> — mod 1.38.2 kendiliginden
+   launcher'dan geliyor (sicak kanal), elle kurulum gerekmiyor.
