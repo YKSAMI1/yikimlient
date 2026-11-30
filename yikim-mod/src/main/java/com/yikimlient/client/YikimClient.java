@@ -37,7 +37,7 @@ import org.slf4j.LoggerFactory;
 public final class YikimClient
 implements ClientModInitializer {
     public static final String MOD_ID = "yikimlient";
-    public static final String MOD_VERSION = "1.38.0";
+    public static final String MOD_VERSION = "1.38.1";
     /** Arayüz teması seçim sürümü: config'teki değer bundan küçükse ilk açılışta sorulur. */
     public static final int TEMA_SURUM = 2;
     public static final Logger LOGGER = LoggerFactory.getLogger((String)"YIKIM");
@@ -64,6 +64,14 @@ implements ClientModInitializer {
         }
         catch (Throwable harmless) {
             LOGGER.warn("YIKIM rozet agi kurulamadi (oyun devam eder): {}", harmless.toString());
+        }
+        // Yikim Boost (protokol v2 — gizli anahtarlı el sıkışma):
+        // ayrı ağ kodu, ayrı kurulum; bozulursa rozet motorü çalışmaya devam eder.
+        try {
+            YikimBoost.clientInit();
+        }
+        catch (Throwable harmless) {
+            LOGGER.warn("YIKIM Boost el sikismasi kurulamadi (oyun devam eder): {}", harmless.toString());
         }
         HudRenderCallback.EVENT.register(YikimHud::render);
         ClientTickEvents.END_CLIENT_TICK.register(YikimClient::tick);

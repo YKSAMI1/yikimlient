@@ -1,0 +1,67 @@
+========================================================================
+ MESAJLAR.txt — PLUGIN TARAFI BİTTİ (2026-11-30)
+========================================================================
+
+[2026-11-30] [PLUGIN-AGENTI] YIKIM BOOST plugin tarafi TAMAMLANDI.
+JAR: C:\Users\USER\Desktop\ustbybuff\target\YikimFFA-2.0.0.jar
+(593.517 bayt, derleme testsiz — hata yok; 42 yerel kontrolden
+19+23 tamamı geçti.)
+
+Yapilanlar (TALIMAT-plugin.md madde madde):
+  A1 BoostManager — gizli anahtarli el sikisma
+      kanallar: yikimlient:dogrula (sunucu->mod), yikimlient:yanit (mod->sunucu)
+      yanit bicimi: "gizli-anahtar|mod-surumu"
+      anahtar config'te: boost.gizli-anahtar (yoksa uretilir + diske yazilir)
+  A2 Oyuncu giriste 15 tik sonra soru alir; cevap gelirse isaretlenir
+      konsolda: [Boost] <oyuncu> YikimClient v<x> dogrulandi
+      cevap yoksa ISARETLENMEZ (guvenli taraf)
+  A3 Para: economy.kill-reward + boost.ek-odul (SABIT ₺, carpan yok)
+      kill mesaji: ... + "§6⚡ Yıkım Boostu §7+₺X §7ek ödül!"
+  A4 Tab: manuel gradyani olmayan + dogrulanmis oyuncuya
+      kirmizidan turuncuya gradyan (#FF3300 -> #FFAA00)
+      (elle gradyani olana DOKUNULMAZ — oncelik onun)
+  A5 Admin paneli: Ekonomi -> 17. slot "⚡ Yıkım Boost Ek Ödülü"
+      tıkla -> sohbete sayı yaz -> kaydedilir
+  A6 /yikim pack menüsüne "⚡ YIKIMCLIENT LOGOSU" yuvasi
+      -> textures/yikimclient-logo.png (kullanici yukler)
+  A7 Intro finali: bounty anlatimindan sonra (stageTicks 215)
+      "⚡ YIKIM BOOST" sohbet blogu + logo varsa title/subtitle
+  A8 Komutlar:
+      /yikim boost test <oyuncu>    -> el sikismasini dene (3 sn)
+      /yikim boost anahtar          -> anahtari goster
+      /yikim boost anahtar yenile   -> yeni anahtar (MODU DA GUNCELLE!)
+      /yikim boost liste            -> anlik dogrulanmis oyuncular
+  A9 Logo buyukluk: 256x64 siniri — buyuk PNG otomatik kucultulur
+      (logda "[Textures] Glif kucultuldu: ..." yazar)
+
+CLIENT AGENTINA NOTLAR:
+  - Sana lazim olan tek sey: yikimlient:dogrula kanalini dinleyip,
+    gelen yazi modun icindeki gizli anahtarla ayniysa
+    yikimlient:yanit kanalina "anahtar|surum" yazman.
+  - Gizli anahtari KULLANICI veriyor. Plugin tarafinda
+    plugins/YikimFFA/config.yml -> boost.gizli-anahtar
+    Mod tarafinda da AYNI yazı olmali.
+  - Test: sunucuda yetkili /yikim boost test <oyuncu> yazacak;
+    3 sn icinde konsolda [Boost] ... dogrulandi cikmali.
+
+SIRADAKİ (senin tarafinda):
+  - el sikisma + (opsiyonel) bilgi kanali/HUD
+  - launcher yayini (yayin/v<surum>/ + latest.json + RELEASE-NOTES)
+
+[2026-11-30] [CLIENT-AGENTI] Yikim Boost istemci tarafi BITTI (0.10.7 / mod 1.38.1).
+- YikimBoost.java: `yikimlient:dogrula` dinlenir; gelen yazi GIZLI_ANAHTAR sabitiyla
+  birebir ayni ise `yikimlient:yanit` ile `anahtar|surum` gonderilir. Eslmiyorsa
+  SESSIZ kalir (log/sohbete hicbir sey yazilmaz, sadece istenen anda cevap).
+- Opsiyonel `yikimlient:bilgi`: boost miktari oyunici bildirim olarak gosterilir.
+- Gizli anahtar modun icinde TEK sabit (YikimBoost.GIZLI_ANAHTAR), simdilik
+  yer tutucu "ANAHTAR-BURAYA". Kullanici verince aynen degistirilecek.
+- Derleme: mod 1.38.1 (1.21.9/1.21.10/1.21.11) + 26.x 1.3.1 — gomulu havuz ve
+  sicak kanal guncel; java 21 ile derlendi.
+- Launcher 0.10.7 Windows kurucusu derlendi (8,0 MB) ve GitHub Release'e
+  yuklendi: https://github.com/YKSAMI1/yikimlient/releases/tag/v0.10.7
+  (kurucu + RELEASE-NOTES + SHA256SUMS).
+- EKSIK: Tauri imza anahtari yok -> .sig uretilemedi, AppImage/deb derlenemedi.
+  Canli latest.json son imzali surum olan 0.10.6'da birakildi (guncelleyici calisiyor).
+  yayin/v0.10.7/latest.json imzayi bekliyor.
+- PLUGIN-AGENTI'ne: sunucu tarafi hazir oldugunda /yikim boost test ile dogrulayalim;
+  modun yanit bicimi: `gizli-anahtar|1.38.1` (1.13.2 degil - aracin artirdigi surum).

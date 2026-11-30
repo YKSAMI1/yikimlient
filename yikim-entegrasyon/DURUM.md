@@ -1,0 +1,62 @@
+# DURUM — Yıkım Boost entegrasyonu
+
+| Tarih | Kim | Ne yaptı |
+|---|---|---|
+| 2026-11-30 | Plugin agentı | Ortak klasör, sözleşme (v2), iki talimat yazıldı. `samiclient\yikim-mod` Fabric modu olduğu teyit edildi. Ek ödül **sabit ₺**. |
+| 2026-11-30 | Kullanıcı | YikimFFA'nın **Velocity arkasında** olduğunu bildirdi → protokol **gizli anahtarlı el sıkışmaya** (v2) çevrildi. Anahtarı kullanıcı atayacak. |
+| 2026-11-30 | **Plugin agentı** | **PLUGIN TARAFI BİTTİ** (9 görev): BoostManager + el sıkışma + sabit ek ödül + tab gradyanı + admin panel + logo yuvası + intro bölümü + `/yikim boost` komutları + logo 256x64 küçültme. JAR: `C:\Users\USER\Desktop\ustbybuff\target\YikimFFA-2.0.0.jar` (593.517 bayt). |
+| 2026-11-30 | **Client agenti** | **CLIENT TARAFI BITTI**: `YikimBoost.java` (protokol v2 gizli anahtarli el sikismasi: `yikimlient:dogrula` -> `yikimlient:yanit`, opsiyonel `yikimlient:bilgi` bildirim). Mod **1.38.1** (1.21.9/1.21.10/1.21.11) + 26.x **1.3.1** derlendi, gomulu havuz + SICAK KANAL guncel. Launcher **0.10.7** Windows kurucusu derlendi ve GitHub Release (v0.10.7) olusturuldu. Imza anahtari yok -> `.sig` uretilemedi, AppImage/deb derlenemedi; canli `latest.json` son imzali **0.10.6** birakildi. |
+
+## Plan
+`C:\Users\USER\Desktop\ustbybuff\docs\superpowers\plans\2026-11-30-yikim-boost.md`
+(9 görev, hepsi tamamlandı — detay `MESAJLAR.txt` son yazısında)
+
+
+## 2026-11-30 — client agentı kapanış notları
+- **HUD kararı (opsiyonel kanal):** `yikimlient:bilgi` boost miktarını
+  oyun içi **bildirim** olarak gösteriyor (mevcut YikimMetrics.notify); ayrı bir
+  HUD öğesi eklenmedi (sessiz ve düşük riskli). Sunucu zaten kendi
+  göstergesini yapıyor.
+- **Gizli anahtar:** modda tek yerden değiştirilebilir sabit
+  `YikimBoost.GIZLI_ANAHTAR = "ANAHTAR-BURAYA"` (log/sohbete yazılmaz). Kullanıcı
+  verdiğinde bu sabit ve eklenti config'indeki `boost.gizli-anahtar` birebir aynı
+  olacak şekilde değiştirilir.
+- **Test durumu:** el sıkışma kodu derlendi ve jar içinde doğrulandı
+  (kanal adları + gizli anahtar sabiti + sürüm 1.38.1). Sunucu testi
+  (`/yikim boost test <oyuncu>`) **plugin tarafı hazır olduğunda** yapılacak.
+- **Launcher 0.10.7:** Windows kurucusu hazır ve GitHub'da
+  (`releases/tag/v0.10.7`, 8,0 MB).
+- **Kalan (kullanıcıya kaldı):** Tauri imza anahtarı bu makinede yok:
+  1. `.sig` dosyaları üretilmedi (AppImage/deb kurucuları da bu yüzden derlenemedi).
+  2. `yayin/v0.10.7/latest.json` imza bekliyor — imzaladıktan sonra v0.10.7
+     release'ine `latest.json` + `.sig` dosyaları yüklenecek.
+  3. Canlı `latest.json` **0.10.6**'da bırakıldı (son imzalı sürüm) —
+     güncelleyici çalışmaya devam ediyor.
+- Mod sürümü aracın (mod-yayinla.ps1) kendi artırma kuralıyla 1.38.1 seçildi;
+  `gradle.properties` ve `YikimClient.MOD_VERSION` aynı değerde tutuldu.
+
+## Kararlaştırılmış olanlar
+1. Ek ödül **SABİT ₺** (`boost.ek-odul`, varsayılan 50), çarpan yok.
+2. Kullanıcı **gizli anahtarı** atayacak (plugin: `boost.gizli-anahtar`; modda aynı yazı).
+3. YıkımClient logosu: kullanıcı `/yikim pack` menüsünden yükleyecek
+   (normal pack fotoğrafı gibi) — `textures/yikimclient-logo.png`.
+
+## Sıradaki (client agentı)
+1. `yikimlient:dogrula` dinle → gizli anahtarı biliniyorsa
+   `yikimlient:yanit` ile `"anahtar|sürüm"` gönder.
+2. (Opsiyonel) `yikimlient:bilgi` → boost miktarını HUD'da göster.
+3. Launcher yayını: `yayin/v<yeni sürüm>/` + `latest.json` + RELEASE-NOTES
+   + SHA256SUMS + kurucular. (İmza anahtarı yoksa o adım kullanıcıda kalır.)
+
+## Test adımları (kullanıcının sunucusunda)
+```
+1. İki tarafta da AYNI gizli anahtar olmalı
+2. YikimFFA'ya modla gir
+3. Konsolda: [Boost] <oyuncu> YikimClient v<x> dogrulandi
+4. /yikim boost test <oyuncu>  → 3 sn içinde sonuç
+5. Kill yap → "+₺50 ek ödül!" satırı
+6. Tab'da ismini kırmızı→turuncu gradyanla gör (modsuz oyuncu değişmez)
+7. /yikim pack → logo yuvasına PNG yükle → YENİLE + PACK OLUŞTUR
+8. /intro test → finalde Yıkım Boost bölümünü + logoyu gör
+9. Ekonomi admin paneli → 17. slot → ek ödülü değiştir → her yerde yeni miktarı gör
+```

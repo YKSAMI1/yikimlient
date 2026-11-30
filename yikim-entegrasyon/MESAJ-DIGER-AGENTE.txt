@@ -1,0 +1,80 @@
+========================================================================
+ DİĞER AGENTE (YıkımClient / Fabric modu) ATILACAK MESAJ — v3
+========================================================================
+
+Yeni bir OpenCode oturumu aç, çalışma dizini:
+   C:\Users\USER\Desktop\samiclient
+
+Aşağıdaki metni olduğu gibi yapıştır:
+
+------------------------------------------------------------------
+Yıkım Boost entegrasyonu (protokol v2 — gizli anahtarlı).
+Şu dosyaları sırayla oku:
+
+  1) C:\Users\USER\Desktop\samiclient\yikim-entegrasyon\ORTAK-KLASOR.md
+  2) C:\Users\USER\Desktop\samiclient\yikim-entegrasyon\SOZLESME.md
+  3) C:\Users\USER\Desktop\samiclient\yikim-entegrasyon\TALIMAT-client.md
+  4) C:\Users\USER\Desktop\samiclient\yikim-entegrasyon\MESAJLAR.txt
+     (MESAJLAR.txt senin mesaj kutun — işe başlamadan önce oku,
+      bitince kendi notunu alta ekle. Plugin agentı da oraya yazacak,
+      ara ara tekrar bak.)
+
+ÖNEMLİ MİMARİ NOTU:
+YikimFFA sunucusu Velocity proxy arkasında. Senin modunun
+gönderdiği/aldığı plugin mesajları Velocity üzerinden geçer — bunu
+sunucuda `/yikim boost test <oyuncu>` komutuyla doğrulayacağız.
+
+YAPACAĞIN İŞ (sadece client tarafı):
+
+A) GİZLİ ANAHTARLI EL SIKIŞMA (protokol v2)
+   - `yikimlient:dogrula` kanalını dinle (client→sunucu yönünde CEVAP).
+     Sunucu bu kanala bir **gizli anahtar** yazar (UTF-8 string).
+   - Gelen yazı, modun içindeki sabit **gizli anahtarla** birebir aynıysa
+     `yikimlient:yanit` kanalına şunu yaz:
+        gizli-anahtar + "|" + mod-sürümü
+     Örnek: `YikimBoost-Gizli-2026|1.13.2`
+   - Eşleşmiyorsa HİÇBİR ŞEY YAPMA (sessiz kal). Böylece bu mesajı
+     sadece YıkımClient anlar; oyuncuya/görüntüye hiçbir şey yansımaz.
+   - Kanal kayıt: ClientPlayNetworking.registerGlobalReceiver,
+     modun client init kısmında (ağ kodu YikimNet yanına).
+   - Sürekli/tik tekarı YOK: cevap sadece sunucu sorunca.
+   - Kanal adları küçük harf + namespace:path (1.20.5+ zorunlu).
+
+B) (Opsiyonel) `yikimlient:bilgi` kanalından gelen boost miktarını
+   HUD'da göstermeci. Yapmasan da olur, sunucu zaten gösteriyor.
+
+YAPMAYACAKLARIN:
+   - Para / tab gradyanı / intro mantığı YAZMA. Hepsi sunucu eklentisinde.
+   - Kanal adına büyük harf KULLANMA.
+   - Gizli anahtarı log'a/sohbete YAZMA.
+
+GİZLİ ANAHTAR:
+   Kullanıcı anahtarın kendisini atayacak. O ana kadar başında
+   sabit bir yer tutucu kullan (örn. "ANAHTAR-BURAYA") ve config/src
+   içinde tek bir yerden değiştirilebilir yap. Kullanıcının verdiği
+   değeri aynen koyacaksın.
+
+BİTİNCE — LAUNCHER İÇİN YAYIN HAZIRLA:
+   Projede `yayin/` klasörü launcher'ın güncelleme kaynağı. Yap:
+   - `yikim-mod/gradle.properties` → `mod_version` sürümünü artır
+   - modu desteklenen Minecraft sürümleri için derle
+   - launcher'ı (src-tauri) yeni sürümle derle
+   - `yayin/v<YENI_SURUM>/` klasörü:
+       latest.json (version, notes, pub_date, minimum, platforms+url)
+       RELEASE-NOTES.md (ne düzeldi / ne eklendi)
+       SHA256SUMS.txt
+       kurucular (exe/AppImage/deb) + .sig imzaları
+   - GitHub Releases'e yükle; latest.json içindeki url'ler yüklediğin
+     dosyalara bakmalı
+   - Not: imza için Tauri anahtarı gerekiyor; anahtar sende yoksa
+     imzalama adımını kullanıcıya bırak, geri kalanını hazırla.
+
+BİTİNCE — DURUM.md GÜNCELLE:
+   `yikim-entegrasyon\DURUM.md` dosyasına tarih + ne bitti + test
+   sonucu yaz. Plugin agentı oradan okuyup kendi tarafını tamamlar.
+
+TEST:
+   - YikimFFA sunucusuna (Velocity üzerinden) modla gir.
+   - Sunucuda yetkili `/yikim boost test <oyuncu>` yazsın.
+   - Konsolda `[Boost] <oyuncu> YikimClient v<x> dogrulandi` görünmeli.
+------------------------------------------------------------------
