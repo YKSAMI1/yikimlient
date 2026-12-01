@@ -82,3 +82,22 @@
 - **DİKKAT:** imza anahtarı değiştiği için önceki sürümleri kullanan
   kullanıcıların **bir kez elle kurmaları** gerekir; sonra otomatik
   güncelleme çalışır (bu da notlara yazıldı).
+
+## 2026-12-01 (ucuncu tur) - Modern sekme + kozmetik maskeleme
+- **Skinler sekmesi modern gezinmede de acik** : once CSS ile gizliydi
+  (world-modern.css display:none) -> kaldirildi. Yeni sira:
+  Oyna . Paketler . Kozmetik . Skinler . Modlar . Haberler . Ayarlar.
+  Kozmetikler sayfasinin kendi ust sekmesine de "Skinler" eklendi
+  (Pelerin . Elitra . Skinler -> tiklayinca Skin Merkezi acilir).
+- **Pelerin/elitrada oyunda gorunmeyen alan saydamlaniyor**: atlas_png
+  artik tur (pelerin|kanat) aliyor; PELERIN_BOLGE (0,0,22,17) /
+  KANAT_BOLGE (22,0,46,22) disindaki pikseller yazim aninda tam saydam.
+  Oyun gorunumu = launcher onizlemesi.
+- **atlas_png satir/kolon hatasi duzeltildi** (i/DOKU_G): pelerin/eltra
+  kaydederken cokmeye neden oliyordu, kozmetik testleriyle dogrulandi.
+- **Launcher 0.10.9** Windows (yerel, imzali) + Linux (CI) yayinda;
+  yayin/v0.10.9 (latest.json 3 platform + imza, RELEASE-NOTES, SHA256SUMS).
+- **Canli latest.json = 0.10.9** (sicak kanal). 0.10.8 kullanicilari
+  kendiliginden gunceller (imza anahtari ayni kaldi).
+- **Mod surumu degismedi** (1.21.x 1.38.5 / 26.x 1.3.5) - bu tur
+  tamamen launcher tarafinda; sunucu tarafinda bir sey yapilmadi.

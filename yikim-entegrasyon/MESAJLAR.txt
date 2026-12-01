@@ -476,3 +476,25 @@ cozuldu:
 
 5) OZEL: istemci -> sunucu mesaj SORUNSUZ calisiyor (kanal yikimlient:yanit).
    Devam et.
+
+============================================================
+2026-12-01 03. tur (istemci tarafi - sunucu degisikligi YOK)
+============================================================
+
+1) LAUNCHER 0.10.9 yayinlandi (sicak kanal):
+   - Modern gorunumun ust sekmesine 'Skinler' eklendi
+     (Oyna . Paketler . Kozmetik . Skinler . Modlar . Haberler . Ayarlar)
+   - Kozmetikler menusunde de Skinler sekmesi (Pelerin . Elitra . Skinler)
+   - Pelerin/elitrada oyunda gorunmeyen atlas alanlari yazim aninda
+     saydamlaniyor -> ekrandaki 'fazladan kisim' gorunumu kalkiyor
+   - atlas kaydetme panigi duzeltildi (kozmetik kaydederken cokme)
+   - Windows + Linux imzali kurucular, canli latest.json = 0.10.9
+
+2) SUNUCU/MOD TARAFINDA BIR SEY YAPILMADI:
+   - Gizli anahtar, kanal protokolu (v3), presence ucu ayni
+   - Mod surumu degismedi: 1.21.x 1.38.5 / 26.x 1.3.5 (sicak kanalda)
+   - Kanal 'yikimlient:yanit' + 'yikimlient:bilgi' akisi sorunsuz
+
+3) BEKLENTI: yeni launcheri kullanan oyuncular boost dogrulamasi ve
+   rozet/pelerin/deri paylasimini eskisi gibi surduruyor;
+   presence kendi VDS ucunda: https://yikimdara.com.tr/presence
