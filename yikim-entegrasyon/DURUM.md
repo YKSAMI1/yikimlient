@@ -101,3 +101,25 @@
   kendiliginden gunceller (imza anahtari ayni kaldi).
 - **Mod surumu degismedi** (1.21.x 1.38.5 / 26.x 1.3.5) - bu tur
   tamamen launcher tarafinda; sunucu tarafinda bir sey yapilmadi.
+
+## 2026-12-01 (dorduncu tur) - pelerin ic astari + sekme sirasi
+- **Pelerinde oyunda GORUNMEYEN ic astar (12,1) artik saydam yaziliyor**:
+  kullanici "F5'te gordugumuz kisim / dista kalan kisim görunsun" dedi.
+  Maskeye alinan bolgeler: dis yuz (1,1) 10x16 + yan seritler (0,1)/(11,1)
+  + ust (1,0) + alt (11,0). Ic astar ve kullanilmayan alan saydam.
+- Maskeleme uc yolda da calisir (yeni `kozmetik::pnl_maskele`):
+  1) HD fotograf ile olusturma (`cmd_kozmetik_fotograf`)
+  2) katalogdan giyme (`cmd_kozm_sec`) — ESKI kayitlar da duzeltilir +
+     `kozmetik_katalog::guncelle` ile katalog kopyasi tazelenir
+  3) piksel editoru kaydi (`atlas_png`) — pelerin ic astari da cikarildi
+  4) ac/kapa yeniden yazma yolu (`cmd_kozmetik_aktif`)
+- **Skin Merkezi kart onizlemesi = oyun**: kart artik daima oyunun
+  gorunen yuzunu kirpiyor (ic astara dusus kaldirildi).
+- **Modern sekme sirasi**: Oyna . Paketler . Skinler . Kozmetik . Modlar .
+  Haberler . Ayarlar (Skinler Kozmetik ten once; tam sayi order degerleri,
+  RAIL dizisi de ayni siraya alindi).
+- **Launcher 0.10.10** Windows (yerel, imzali) + Linux (CI) yayinda;
+  yayin/v0.10.10 (latest.json 3 platform + imza, RELEASE-NOTES, SHA256SUMS).
+- **Canli latest.json = 0.10.10** (sicak kanal; 0.10.x kendiliginden gunceller).
+- Testler: `cargo test kozmetik` -> 10/10 (ic astar + HD maskeleme testleri eklendi).
+- **Mod surumu degismedi** (1.21.x 1.38.5 / 26.x 1.3.5) — tamamen launcher tarafi.

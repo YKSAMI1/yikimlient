@@ -498,3 +498,22 @@ cozuldu:
 3) BEKLENTI: yeni launcheri kullanan oyuncular boost dogrulamasi ve
    rozet/pelerin/deri paylasimini eskisi gibi surduruyor;
    presence kendi VDS ucunda: https://yikimdara.com.tr/presence
+
+============================================================
+2026-12-01 04. tur (istemci tarafi - sunucu degisikligi YOK)
+============================================================
+
+1) LAUNCHER 0.10.10 sicak kanalda:
+   - Pelerinde oyunda gorunmeyen IC ASTAR artik saydam yaziliyor
+     (F5 gorunumu = launcher onizlemesi; 'fazladan yuz' cikma hatasi bitti)
+   - Katalogdan giyilen ESKI pelerinler de bir kez secilince duzeltiliyor
+   - Skin Merkezi kartlari ayni yuzu kirpiyor
+   - Modern sekme sirasi: Oyna . Paketler . Skinler . Kozmetik . Modlar .
+     Haberler . Ayarlar
+
+2) SUNUCU/MOD TARAFINDA BIR SEY YAPILMADI:
+   - Gizli anahtar, kanal protokolu (v3), presence ucu ayni
+   - Mod surumu: 1.21.x 1.38.5 / 26.x 1.3.5 (sicak kanalda duruyor)
+
+3) NOT: kozmetik dokulari presence uzerinden paylasimaya devam ediyor;
+   kucuk (64x32) kopyalar artik sadece oyunda gorunen bolgeyi tasiyor.
