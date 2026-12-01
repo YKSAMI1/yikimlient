@@ -306,9 +306,11 @@ const MODERN_LABEL: Record<string, string> = {
 const RAIL = [
   { page: "home", icon: "home", label: "Ana Sayfa" },
   { page: "instances", icon: "grid", label: "Mod Paketleri" },
+  // Skinler, Kozmetik'ten ÖNCE (kullanıcı isteği) — modern gezinmede de
+  // world-modern.css order kuralı aynı sırayı verir.
+  { page: "skins", icon: "shirt", label: "Skin Merkezi" },
   { page: "explore", icon: "compass", label: "Keşfet" },
   { page: "news", icon: "news", label: "Haberler" },
-  { page: "skins", icon: "shirt", label: "Skin Merkezi" },
   { page: "kozmetik", icon: "sparkle", label: "Kozmetikler" },
   { page: "settings", icon: "gear", label: "Ayarlar" },
 ];

@@ -65,16 +65,16 @@
 :root[data-world="modern"] .rail-flex,
 :root[data-world="modern"] .rail-item .ri-icon { display: none; }
 
-/* Modern gezinme sırası: Oyna · Paketler · Kozmetik · Skinler · Modlar ·
+/* Modern gezinme sırası: Oyna · Paketler · Skinler · Kozmetik · Modlar ·
    Haberler · Ayarlar. Skinler sekmesi kullanıcı isteği üzerine AÇIK. */
 /* Skinler: kullanici istedigi icin modern gezinmede de GORUNUR (skin merkezi). */
-:root[data-world="modern"] .rail-item[data-page="skins"] { order: 3.5; }
+:root[data-world="modern"] .rail-item[data-page="skins"] { order: 3; }
 :root[data-world="modern"] .rail-item[data-page="home"] { order: 1; }
 :root[data-world="modern"] .rail-item[data-page="instances"] { order: 2; }
-:root[data-world="modern"] .rail-item[data-page="kozmetik"] { order: 3; }
-:root[data-world="modern"] .rail-item[data-page="explore"] { order: 4; }
-:root[data-world="modern"] .rail-item[data-page="news"] { order: 5; }
-:root[data-world="modern"] .rail-item[data-page="settings"] { order: 6; }
+:root[data-world="modern"] .rail-item[data-page="kozmetik"] { order: 4; }
+:root[data-world="modern"] .rail-item[data-page="explore"] { order: 5; }
+:root[data-world="modern"] .rail-item[data-page="news"] { order: 6; }
+:root[data-world="modern"] .rail-item[data-page="settings"] { order: 7; }
 
 :root[data-world="modern"] .rail-item {
   flex-direction: row;

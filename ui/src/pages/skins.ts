@@ -8,7 +8,6 @@ import { currentAccount, fileSrc, icon, invoke, navigate, openLoginModal, openMo
 import { hesapDogrulandi, hesapRolYol } from "../guvenlik";
 import { sahneGetir, sahneKapat } from "../sahne/karakter";
 import { PikselPafta } from "../sahne/piksel-pafta";
-import { pelerinPaneli } from "../sahne/pelerin";
 import { KOZ_G, KOZ_Y, disBolge } from "../sahne/kozmetik-pafta";
 import { KART_TUVAL_GENISLIK, KART_TUVAL_YUKSEKLIK, kartCiz } from "../sahne/skin-kart";
 import type { SkinHub, SkinKayit } from "../sahne/skin-tipleri";
@@ -971,20 +970,11 @@ function pelerinCiz(canvas: HTMLCanvasElement, yol: string, tur: "pelerin" | "ka
     const gw = img.naturalWidth || KOZ_G;
     const gh = img.naturalHeight || KOZ_Y;
     const hd = gw > KOZ_G || gh > KOZ_Y;
-    // Pelerinde hangi panelin dolu olduğu 64×32 probuyla bulunur (eski
-    // tasarımlar iç astara çizmiş olabilir); elitrada panel sabittir.
-    let b: { x: number; y: number; w: number; h: number } = disBolge(tur);
-    if (tur === "pelerin") {
-      const prob = document.createElement("canvas");
-      prob.width = KOZ_G;
-      prob.height = KOZ_Y;
-      const pg = prob.getContext("2d", { willReadFrequently: true });
-      if (pg) {
-        pg.imageSmoothingEnabled = false;
-        pg.drawImage(img, 0, 0, KOZ_G, KOZ_Y);
-        b = pelerinPaneli(prob);
-      }
-    }
+    // ÖNİZLEME = OYUN: kart her zaman oyunun ARKADAN gördüğü yüzü (ders
+    // yüzü) gösterir. Eskiden iç astar boş dış yüze düşülüyordu — bu, oyunda
+    // BOŞ görünen pelerinde "dolu" bir kart göstermekti (kullanıcı şikayeti).
+    // Elitrada panel sabittir.
+    const b: { x: number; y: number; w: number; h: number } = disBolge(tur);
     // HD'de tuval 4× çözünürlükte tutulur (kart genişliği ~64 px) → detay korunur.
     canvas.width = hd ? 160 : 40;
     canvas.height = hd ? 256 : 64;

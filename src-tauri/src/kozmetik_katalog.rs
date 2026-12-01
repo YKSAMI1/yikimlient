@@ -237,6 +237,23 @@ pub fn ekle_veya_guncelle(tur: &str, png: &[u8]) -> Result<KozKayit, String> {
     ekle(tur, "", png)
 }
 
+/// Var olan kaydın dosyasını yeni içerikle tazeler (özellikle oyunda görünen
+/// bölgeye kırpılmış kopyayı kataloga da yazmak için: önizleme = oyun).
+pub fn guncelle(tur: &str, id: &str, png: &[u8]) -> Result<(), String> {
+    let mut liste = liste();
+    let (g, y) = crate::kozmetik::png_boyut(png).ok_or("görsel okunamadı")?;
+    if let Some(k) = liste.iter_mut().find(|k| k.tur == tur && k.id == id) {
+        std::fs::write(tur_dosya_yolu(tur, &k.id), png)
+            .map_err(|e| format!("kayıt yazılamadı: {e}"))?;
+        k.genislik = g;
+        k.yukseklik = y;
+        k.hd = g > crate::kozmetik::DOKU_G || y > crate::kozmetik::DOKU_Y;
+        yaz(&liste);
+        return Ok(());
+    }
+    Err("kayıt bulunamadı".into())
+}
+
 fn varsayilan_ad(tur: &str, liste: &[KozKayit]) -> String {
     let n = liste.iter().filter(|k| k.tur == tur).count() + 1;
     let ad = if tur == PELERIN { "Pelerin" } else { "Elitra" };

@@ -540,7 +540,10 @@ pub async fn cmd_kozmetik_fotograf(
     let veri = if ad == "elytra.png" {
         crate::kozmetik::elytra_maskele(&ham).unwrap_or(ham)
     } else {
-        ham
+        // Pelerin: yalnız oyunda ARKADAN görünen yüzler yazılır — iç astar
+        // (gövdeye bakan yüz) ve boş alan saydamlanır. Kullanıcı isteği:
+        // "tüm pelerinler için dışta kalan / F5'te gördüğümüz kısım görünsün".
+        crate::kozmetik::pnl_maskele(&ham, "pelerin").unwrap_or(ham)
     };
     let (genislik, yukseklik) = crate::kozmetik::png_boyut(&veri).ok_or("görsel okunamadı")?;
     if genislik < crate::kozmetik::DOKU_G || yukseklik < crate::kozmetik::DOKU_Y {
@@ -628,6 +631,9 @@ pub async fn cmd_kozmetik_aktif(
         if acik && izinli {
             // Hesabın kendi tasarımı varsa onu geri yaz (varsayılanın üstüne).
             if let Some(png) = crate::guvenlik::hesap_kozmetik_oku(&anahtar, "pelerin.png") {
+                // Eski kayıtlarda iç astar boyalı kalmış olabilir: oyunda
+                // görünen bölgeye kırpıp yeniden yaz (idempotent).
+                let png = crate::kozmetik::pnl_maskele(&png, "pelerin").unwrap_or(png);
                 crate::kozmetik::tum_kurulumlara_yaz("pelerin.png", &png);
                 crate::kozmetik::kucuk_yaz("pelerin.png", &png);
             }
@@ -639,6 +645,7 @@ pub async fn cmd_kozmetik_aktif(
         crate::kozmetik::aktif_ayarla("elytra.png", acik)?;
         if acik && izinli {
             if let Some(png) = crate::guvenlik::hesap_kozmetik_oku(&anahtar, "elytra.png") {
+                let png = crate::kozmetik::pnl_maskele(&png, "kanat").unwrap_or(png);
                 crate::kozmetik::tum_kurulumlara_yaz("elytra.png", &png);
                 crate::kozmetik::kucuk_yaz("elytra.png", &png);
             }
@@ -726,7 +733,14 @@ pub async fn cmd_kozm_sec(tur: String, id: Option<String>) -> Result<serde_json:
                         .into(),
                 );
             }
-            let png = crate::kozmetik_katalog::icerik(&tur, kid).ok_or("kayıt bulunamadı")?;
+            let png_ham = crate::kozmetik_katalog::icerik(&tur, kid).ok_or("kayıt bulunamadı")?;
+            // Katalogdan giyilen kayıt da oyunda görünen bölgeye kırpılır:
+            // eskiden iç astar boyalı capelerde oyunda "fazladan yüz" çıkıyordu.
+            let maske_tur = if dosya == "elytra.png" { "kanat" } else { "pelerin" };
+            let png = crate::kozmetik::pnl_maskele(&png_ham, maske_tur).unwrap_or(png_ham);
+            // Katalog kopyasını da tazele: Skin Merkezi önizlemesi oyunda
+            // görünenle birebir olsun (iç astar eskiden orada da görünüyordu).
+            let _ = crate::kozmetik_katalog::guncelle(&tur, kid, &png);
             // Önce "kapalı" işaretini kaldır, sonra yaz (tum_kurulumlara_yaz
             // pasifken kurulumlara yazmıyor).
             crate::kozmetik::aktif_ayarla(dosya, true)?;

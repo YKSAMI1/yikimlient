@@ -70,32 +70,77 @@ fn png_kodla(img: &image::RgbaImage) -> Result<Vec<u8>, String> {
 ///
 /// Her girdi "#rrggbb" ya da "" (saydam). Yüzler arasında hiçbir dönüşüm
 /// yapılmaz — liste oyunun gördüğü atlasın birebir kendisidir.
-/// Oyunun pelerin/elitra modelinde GERÇEKTEN görünen atlas bölgeleri
-/// (64x32 tuval, sol-aşağı köşe kökenli).
+/// Oyunun pelerin/eltra modelinde GERCEKTEN gorunen atlas bolgeleri
+/// (64x32 tuval, sol-asagi kokenli).
 ///
-/// Pelerin (vanilla class_9950, uv 0,0): dış 1,1-11,16 · iç 12,1-22,16 ·
-/// yanlar 0/11 · üst-alt 1,0-11,1 => yalnız x 0..22, y 0..17 çizilir.
+/// PELERIN (vanilla class_9950, uv 0,0): dis yuz 1,1-11,16 · yan seritler
+/// 0,1 ve 11,1 · ust 1,0 · alt 11,0. IC ASTAR (12,1) oyunda govdeye bakan
+/// yuzdur — arkadan bakildiginda (F5) hic gorulmez.
+///
 /// Elitra (uv 22,0): 22,0-46,22.
 ///
-/// Bu bölgenin DIŞINDAKI pikseller oyunda hiç çizilmez; ama atlasın tamamı
-/// PNG'ye yazılırsa ekranda "görünmemesi gereken kısım" görünüyordu.
-/// Yazma anında dışı saydamlanır: oyun görünümü launcher önizlemesiyle
+/// Bu bolgenin DISINDAKI pikseller oyunda hic cizilmez; ama atlasin tamami
+/// PNG'ye yazilirsa ekranda "gorunmemesi gereken kisim" gorunuyordu.
+/// Yazma anindan disi saydamlanir: oyun gorunumu launcher onizlemesiyle
 /// birebir olur.
-const PELERIN_BOLGE: (u32, u32, u32, u32) = (0, 0, 22, 17);
-const KANAT_BOLGE: (u32, u32, u32, u32) = (22, 0, 46, 22);
 
-fn bolgeleri_maskele(pafta: &mut image::RgbaImage, bolge: (u32, u32, u32, u32)) {
-    let (x1, y1, x2, y2) = bolge;
-    for (x, y, piksel) in pafta.enumerate_pixels_mut() {
-        if x >= x1 && x < x2 && y >= y1 && y < y2 {
+/// Pelerinde oyunda ARKADAN bakildiginda gorunen yuzler (dis + kenarlar).
+/// Ic astar (12,1) ve kullanilmayan alan saydamlanir.
+const PELERIN_GORUNEN: &[(u32, u32, u32, u32)] = &[
+    (1, 1, 11, 17),  // dis yuz (gorunen)
+    (0, 1, 1, 17),   // sag yan serit
+    (11, 1, 12, 17), // sol yan serit
+    (1, 0, 11, 1),   // ust
+    (11, 0, 21, 1),  // alt
+];
+/// Elitrada oyunda gorunen yuzler (dis + kenarlar).
+const KANAT_GORUNEN: &[(u32, u32, u32, u32)] = &[(22, 0, 46, 22)];
+
+/// Verilen bolgelerin DISINDAKI her pikseli tamamen saydamlar.
+fn disarini_saydamla(pafta: &mut image::RgbaImage, bolgeler: &[(u32, u32, u32, u32)], olcek: u32) {
+    for (x, yy, piksel) in pafta.enumerate_pixels_mut() {
+        let icerde = bolgeler.iter().any(|(x1, y1, x2, y2)| {
+            x >= x1 * olcek && x < x2 * olcek && yy >= y1 * olcek && yy < y2 * olcek
+        });
+        if icerde {
             continue;
         }
-        piksel[3] = 0; // tamamen saydam — oyun bu pikselleri çizmez
+        piksel[3] = 0; // tamamen saydam — oyun bu pikselleri cizmez
     }
 }
 
-/// 64x32 renk listesini PNG'ye çevir ve oyunda GÖRÜNMEYEN alanları maskelele.
-/// tur: "pelerin" | "kanat" — modelin görünen yüzleri hariç saydamlanır.
+/// Pelerin/eltra icin oyunda gorunen bolgeler (64x32 izgarasinda).
+fn gorunen_bolgeler(tur: &str) -> &'static [(u32, u32, u32, u32)] {
+    if tur == "kanat" {
+        KANAT_GORUNEN
+    } else {
+        PELERIN_GORUNEN
+    }
+}
+
+/// HER COZUNURLUKTEKI PNG'yi (HD fotograf dahil) oyunda gorunen bolgeye
+/// maskelele: disinda kalan her piksel saydamlanir.
+///
+/// Kullanici istigi: "tum pelerinler icin dista kalan kisim / F5'te
+/// gordugumuz kisim gorunsun" — ic astar ve kullanilmayan alanlar
+/// artik yazilmaz, boylece oyun gorunumu = launcher onizlemesi.
+pub fn pnl_maskele(png: &[u8], tur: &str) -> Option<Vec<u8>> {
+    let mut pafta = image::load_from_memory(png).ok()?.to_rgba8();
+    let (g, y) = (pafta.width(), pafta.height());
+    let olcek = (g / DOKU_G).min(y / DOKU_Y);
+    if olcek < 1 {
+        return None; // 64x32'den kucuk: maskeleme anlamsiz
+    }
+    disarini_saydamla(&mut pafta, gorunen_bolgeler(tur), olcek);
+    let mut cikti: Vec<u8> = Vec::new();
+    image::codecs::png::PngEncoder::new(&mut cikti)
+        .write_image(pafta.as_raw(), g, y, image::ExtendedColorType::Rgba8)
+        .ok()?;
+    Some(cikti)
+}
+
+/// 64x32 renk listesini PNG'ye cevir ve oyunda GORUNMEYEN alanlari maskelele.
+/// tur: "pelerin" | "kanat" — modelin gorunen yuzleri haric saydamlanir.
 pub fn atlas_png(pikseller: &[String], tur: &str) -> Result<Vec<u8>, String> {
     if pikseller.len() != ATLAS_PIKSEL {
         return Err(format!("{ATLAS_PIKSEL} piksel bekleniyordu, {} geldi", pikseller.len()));
@@ -107,11 +152,8 @@ pub fn atlas_png(pikseller: &[String], tur: &str) -> Result<Vec<u8>, String> {
         let y = (i as u32) / DOKU_G;
         pafta.put_pixel(x, y, image::Rgba(renk));
     }
-    // Oyunun göstermediği alanı saydamla (pelerin ve eltra ayrı bölgeler).
-    match tur {
-        "kanat" => bolgeleri_maskele(&mut pafta, KANAT_BOLGE),
-        _ => bolgeleri_maskele(&mut pafta, PELERIN_BOLGE),
-    }
+    // Oyunun gostermedigi alani saydamla (pelerinde ic astar da gorunmez).
+    disarini_saydamla(&mut pafta, gorunen_bolgeler(tur), 1);
     png_kodla(&pafta)
 }
 /// Bir 64×32 PNG dosyasını renk listesine geri oku. Farklı boyut → None.
@@ -728,13 +770,52 @@ mod testler {
         boya(&mut liste, 1, 1, "#22c55e");
         boya(&mut liste, 45, 21, "#3d5afe");
         let png = atlas_png(&liste, tur).expect("atlas");
-        assert_eq!(piksel(&png, 0, 0), [0xff, 0x8a, 0x3d, 0xff]);
+        // (1,1) pelerin dış yüzü: oyunda ARKADAN görünür → KORUNUR.
         assert_eq!(piksel(&png, 1, 1), [0x22, 0xc5, 0x5e, 0xff]);
-        // (45,21) pelerin modelinin göstermediği bir nokta: SAYDAM olmalı
-        // (oyunda görünmeyen kısmın ekrana çıkma hatasının düzeltmesi).
+        // (0,1) sağ yan şerit boyalı degil → saydam kalir (test girdisi orada yok).
+        assert_eq!(piksel(&png, 0, 1)[3], 0, "yan serit bos");
+        // (0,0) ve (45,21) modelin göstermediği noktalar: SAYDAM.
+        assert_eq!(piksel(&png, 0, 0)[3], 0);
         assert_eq!(piksel(&png, 45, 21)[3], 0);
         // dokunulmayan piksel saydam kalmalı
         assert_eq!(piksel(&png, 63, 31)[3], 0);
+    }
+
+    #[test]
+    fn ic_astar_oyunda_gorunmez() {
+        // (12,1) pelerin ic astari: govdeye bakan yuz, arkadan bakildiginda
+        // (F5) HIC gorulmez -> saydam yazilir (kullanici istegi).
+        let tur = "pelerin";
+        let mut liste = vec![String::new(); ATLAS_PIKSEL];
+        boya(&mut liste, 12, 1, "#abcdef");
+        boya(&mut liste, 5, 5, "#123456");
+        let png = atlas_png(&liste, tur).expect("atlas");
+        assert_eq!(piksel(&png, 12, 1)[3], 0, "ic astar saydam olmali");
+        assert_eq!(piksel(&png, 5, 5), [0x12, 0x34, 0x56, 0xff], "dis yuz korunmali");
+    }
+
+    #[test]
+    fn pnl_maskele_hd_ic_astari_saydamlar() {
+        // 1024x512 (HD fotograf) pelerinde ic astar saydam, dis yuz korunur.
+        let mut pafta = image::RgbaImage::new(1024, 512);
+        let olcek = 16u32;
+        for (x, y, piksel) in pafta.enumerate_pixels_mut() {
+            *piksel = image::Rgba([120, 80, 200, 255]);
+        }
+        *pafta.get_pixel_mut(12 * olcek, 1 * olcek) = image::Rgba([9, 9, 9, 255]);
+        *pafta.get_pixel_mut(5 * olcek, 5 * olcek) = image::Rgba([255, 0, 0, 255]);
+        let mut ham: Vec<u8> = Vec::new();
+        image::codecs::png::PngEncoder::new(&mut ham)
+            .write_image(pafta.as_raw(), 1024, 512, image::ExtendedColorType::Rgba8)
+            .unwrap();
+        let Some(cikti) = super::pnl_maskele(&ham, "pelerin") else {
+            panic!("maskeleme uretilemedi");
+        };
+        let img = image::load_from_memory(&cikti).unwrap().to_rgba8();
+        assert_eq!(img.dimensions(), (1024, 512));
+        assert_eq!(img.get_pixel(12 * olcek, 1 * olcek)[3], 0, "HD ic astar saydam");
+        assert_eq!(img.get_pixel(5 * olcek, 5 * olcek)[3], 255, "HD dis yuz korunur");
+        assert_eq!(img.get_pixel(60, 300)[3], 0, "kullanilmayan alan saydam");
     }
 
     #[test]
