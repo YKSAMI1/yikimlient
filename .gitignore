@@ -40,3 +40,15 @@ yayin-test/
 # launcher'in gelistirme sirasinda indirdigi oyun varliklari
 /assets/
 
+
+# --- ozel/koordinasyon dosyalari: repoya GIRMEZ (yerelde kalir) ---
+yikim-entegrasyon/
+docs/
+.claude/
+.impeccable/
+.superpowers/
+skills-lock.json
+ayar.json
+freebuff-*.json
+menu-26x.png
+0
