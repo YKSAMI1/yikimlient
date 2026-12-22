@@ -210,6 +210,14 @@ YIKIMLient, Minecraft'ın resmi bir ürünü değildir; Mojang Studios veya Micr
 herhangi bir bağlantısı yoktur. "Minecraft" adı ve ilgili markalar hak sahiplerine aittir.
 Oyunu kullanmak için yürürlükteki Minecraft lisans kurallarına uymanız gerekir.
 
+## Kaynakça ve Teşekkürler
+
+YIKIMLient'ın geliştirilmesinde aşağıdaki açık kaynak projelerden ve ekiplerinden ilham alındı, fikirlerinden ve altyapılarından yararlanıldı. Emeği geçen herkese teşekkür ederiz.
+
+- **[Polyfrost](https://github.com/Polyfrost)** ekibi ve katkıda bulunanlar — [@Wyvest](https://github.com/Wyvest), [@LynithDev](https://github.com/LynithDev), [@Kathund](https://github.com/Kathund), [@Deftu](https://github.com/Deftu), [@saadndm](https://github.com/saadndm).
+- **[OneConfig](https://github.com/Polyfrost/OneConfig)** — Polyfrost'un açık kaynak yapılandırma kütüphanesi; yapılandırma ve mod arayüzü yaklaşımı için ilham kaynağı.
+- **[OneLauncher / OneClient](https://github.com/Polyfrost/OneLauncher)** — Polyfrost'un açık kaynak launcher ve istemcisi; YIKIMLient arayüz tasarımında OneClient'ın sade, akıcı ve zarif dilinden esinlendi.
+
 ---
 
 <div align="center">
