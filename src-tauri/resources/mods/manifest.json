@@ -1,0 +1,91 @@
+{
+  "generatedAt": "2026-12-22T05:19:49Z",
+  "modVersion": "1.39.59 (1.21.9-1.21.11) / 1.3.6 (26.1-26.3) / 1.3.2 (1.21.1-1.21.8)",
+  "mods": [
+    {
+      "mcVersion": "1.21",
+      "adapter": "legacy",
+      "file": "yikimlient-1.3.2+1.21.jar"
+    },
+    {
+      "mcVersion": "1.21.1",
+      "adapter": "legacy",
+      "file": "yikimlient-1.3.2+1.21.1.jar"
+    },
+    {
+      "mcVersion": "1.21.2",
+      "adapter": "legacy2",
+      "file": "yikimlient-1.3.2+1.21.2.jar"
+    },
+    {
+      "mcVersion": "1.21.3",
+      "adapter": "legacy2",
+      "file": "yikimlient-1.3.2+1.21.3.jar"
+    },
+    {
+      "mcVersion": "1.21.4",
+      "adapter": "hybrid",
+      "file": "yikimlient-1.3.2+1.21.4.jar"
+    },
+    {
+      "mcVersion": "1.21.5",
+      "adapter": "hybrid5",
+      "file": "yikimlient-1.3.2+1.21.5.jar"
+    },
+    {
+      "mcVersion": "1.21.6",
+      "adapter": "mid",
+      "file": "yikimlient-1.3.2+1.21.6.jar"
+    },
+    {
+      "mcVersion": "1.21.7",
+      "adapter": "mid",
+      "file": "yikimlient-1.3.2+1.21.7.jar"
+    },
+    {
+      "mcVersion": "1.21.8",
+      "adapter": "mid",
+      "file": "yikimlient-1.3.2+1.21.8.jar"
+    },
+    {
+      "mcVersion": "1.21.9",
+      "adapter": "main",
+      "file": "yikimlient-1.39.59+1.21.9.jar"
+    },
+    {
+      "mcVersion": "1.21.10",
+      "adapter": "main",
+      "file": "yikimlient-1.39.59+1.21.10.jar"
+    },
+    {
+      "mcVersion": "1.21.11",
+      "adapter": "main",
+      "file": "yikimlient-1.39.59+1.21.11.jar"
+    },
+    {
+      "mcVersion": "26.1",
+      "adapter": "26",
+      "file": "yikimlient-1.3.6-26.1+26.1.jar"
+    },
+    {
+      "mcVersion": "26.1.1",
+      "adapter": "26",
+      "file": "yikimlient-1.3.6-26.1.1+26.1.1.jar"
+    },
+    {
+      "mcVersion": "26.1.2",
+      "adapter": "26",
+      "file": "yikimlient-1.3.6-26.1.2+26.1.2.jar"
+    },
+    {
+      "mcVersion": "26.2",
+      "adapter": "26",
+      "file": "yikimlient-1.3.6-26.2+26.2.jar"
+    },
+    {
+      "mcVersion": "26.3",
+      "adapter": "26",
+      "file": "yikimlient-1.3.6-26.3+26.3.jar"
+    }
+  ]
+}

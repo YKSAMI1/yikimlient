@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>YIKIMLient — Ultra hafif Minecraft launcher</title>
+  <meta name="description" content="YIKIMLient: Tauri 2 + Rust ile yapılmış ultra hafif Minecraft launcher. 1.21.x ve 26.x sürümleri, Fabric mod paketleri, hesaplar arası kozmetikler, Discord destekli topluluk ve GitHub'dan otomatik güncellenen modlar. Ücretsiz, reklamsız, açık kaynak." />
+  <meta name="theme-color" content="#070709" />
+  <meta property="og:title" content="YIKIMLient — Ultra hafif Minecraft launcher" />
+  <meta property="og:description" content="Yüksek FPS, mod paketleri, hesap bazlı kozmetikler. Ücretsiz ve reklamsız." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="logo.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/png" href="logo.png" />
+  <link rel="stylesheet" href="fonts.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="bg-canvas" aria-hidden="true"></canvas>
+  <div class="aurora aurora-1" aria-hidden="true"></div>
+  <div class="aurora aurora-2" aria-hidden="true"></div>
+  <div class="grid-overlay" aria-hidden="true"></div>
+  <div class="cursor-glow" id="cursor-glow" aria-hidden="true"></div>
+
+  <header class="nav" id="nav">
+    <a class="brand" href="#top" aria-label="YIKIMLient ana sayfa">
+      <img src="logo.png" alt="" width="34" height="34" />
+      <span>YIKIM<em>Lient</em></span>
+    </a>
+    <nav class="nav-links" aria-label="Ana menü">
+      <a href="#indir">İndir</a>
+      <a href="#ozellikler">Özellikler</a>
+      <a href="#ekranlar">Ekranlar</a>
+      <a href="#modlar">Modlar</a>
+      <a href="#sss">S.S.S.</a>
+      <a class="nav-gh" href="https://github.com/YKSAMI1/yikimlient" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+    <button class="nav-toggle" id="nav-toggle" aria-label="Menüyü aç/kapat" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+  </header>
+
+  <main id="top">
+    <!-- HERO -->
+    <section class="hero">
+      <div class="hero-inner">
+        <div class="pill reveal">
+          <span class="pill-dot"></span>
+          Tauri 2 + Rust · Açık kaynak · Reklamsız
+        </div>
+        <h1 class="reveal">
+          Minecraft için
+          <span class="grad-text">yıkım gibi hızlı</span>
+          launcher.
+        </h1>
+        <p class="hero-sub reveal">
+          Electron şişkinliği yok. YIKIMLient, birkaç saniyede açılır, düşük RAM kullanır
+          ve 1.21.x ile 26.x sürümlerini tek pencereden yönetir. Modları launcher'ın içinde
+          taşımaz — her açılışta GitHub'dan sürümüne uygun en güncel modları otomatik indirir.
+        </p>
+
+        <div class="download-card reveal" id="indir">
+          <div class="os-tabs" role="tablist" aria-label="İşletim sistemi seçimi">
+            <button class="os-tab" data-os="windows" role="tab" aria-selected="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5 10.5 4.4v7.1H3zM11.5 4.2 21 3v8.5h-9.5zM3 12.5h7.5v7.1L3 18.5zM11.5 12.5H21V21l-9.5-1.3z"/></svg>
+              Windows
+            </button>
+            <button class="os-tab" data-os="linux" role="tab" aria-selected="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c-2.2 0-3.6 1.8-3.6 4.2 0 1.2.2 2 .2 2.7-1.1 1.3-2.6 3.4-2.8 6.2-.1 1.7.4 3.1 1.4 3.7.7.4 1.4.2 2 .8.8.8 1.7 1.4 2.8 1.4s2-.6 2.8-1.4c.6-.6 1.3-.4 2-.8 1-.6 1.5-2 1.4-3.7-.2-2.8-1.7-4.9-2.8-6.2 0-.7.2-1.5.2-2.7C15.6 3.8 14.2 2 12 2zm-1.4 4.1c.4 0 .8.4.8.9s-.4.9-.8.9-.8-.4-.8-.9.4-.9.8-.9zm2.8 0c.4 0 .8.4.8.9s-.4.9-.8.9-.8-.4-.8-.9.4-.9.8-.9zM12 8.5c.8 0 1.8.6 1.8 1.2 0 .3-.8.7-1.8.7s-1.8-.4-1.8-.7c0-.6 1-1.2 1.8-1.2zM9 19.2l-2.1 1.6c-.2.2-.1.5.2.5l2.4-.4zm6 0 2.1 1.6c.2.2.1.5-.2.5l-2.4-.4z"/></svg>
+              Linux
+            </button>
+          </div>
+
+          <div class="dl-body">
+            <div class="dl-info">
+              <div class="dl-kicker" id="dl-kicker">İşletim sistemin algılanıyor…</div>
+              <div class="dl-version" id="dl-version">En son sürüm aranıyor…</div>
+              <div class="dl-meta" id="dl-meta">GitHub Releases kontrol ediliyor</div>
+            </div>
+            <div class="dl-actions">
+              <a class="btn btn-primary" id="dl-main" href="https://github.com/YKSAMI1/yikimlient/releases/latest" target="_blank" rel="noopener">
+                <span class="btn-icon">↓</span>
+                <span id="dl-main-label">GitHub'dan İndir</span>
+              </a>
+              <a class="btn btn-ghost" id="dl-alt" href="https://github.com/YKSAMI1/yikimlient/releases/latest" target="_blank" rel="noopener" hidden>alternatif indir</a>
+            </div>
+          </div>
+          <div class="dl-foot">
+            <span id="dl-note">İndirme, GitHub Releases üzerinden doğrudan tarayıcına gelir.</span>
+            <a href="https://github.com/YKSAMI1/yikimlient/releases" target="_blank" rel="noopener">Tüm sürümler ↗</a>
+          </div>
+        </div>
+
+        <div class="hero-stats reveal">
+          <div class="stat"><strong data-count="17">17</strong><span>desteklenen Minecraft sürümü</span></div>
+          <div class="stat"><strong data-count="9">9</strong><span>sürüm ailesi (1.21.x &amp; 26.x)</span></div>
+          <div class="stat"><strong data-count="0">0</strong><span>reklam, takip yok</span></div>
+          <div class="stat"><strong>Tauri 2</strong><span>Rust çekirdeği</span></div>
+        </div>
+      </div>
+      <div class="scroll-hint" aria-hidden="true"><span></span>kaydır</div>
+    </section>
+
+    <!-- MARQUEE -->
+    <div class="marquee" aria-hidden="true">
+      <div class="marquee-track">
+        <span>1.21 → 26.3</span><i>✦</i><span>Fabric mod paketleri</span><i>✦</i>
+        <span>Çevrimiçi mod havuzu</span><i>✦</i><span>Hesap bazlı kozmetikler</span><i>✦</i>
+        <span>Offline + Microsoft hesap</span><i>✦</i><span>Linux .deb / AppImage</span><i>✦</i>
+        <span>Discord doğrulama</span><i>✦</i>
+        <span>1.21 → 26.3</span><i>✦</i><span>Fabric mod paketleri</span><i>✦</i>
+        <span>Çevrimiçi mod havuzu</span><i>✦</i><span>Hesap bazlı kozmetikler</span><i>✦</i>
+        <span>Offline + Microsoft hesap</span><i>✦</i><span>Linux .deb / AppImage</span><i>✦</i>
+        <span>Discord doğrulama</span><i>✦</i>
+      </div>
+    </div>
+
+    <!-- ÖZELLİKLER -->
+    <section class="section" id="ozellikler">
+      <div class="section-head reveal">
+        <span class="eyebrow">Neden YIKIMLient?</span>
+        <h2>Küçük boyut,<br /><span class="grad-text">büyük hız.</span></h2>
+        <p>Launcher'ın içinde dev jar dosyaları taşınmaz. Çekirdek ve modlar GitHub'daki
+          çevrimiçi havuzdan sürümüne göre indirilir; her açılışta güncelleme kontrol edilir.</p>
+      </div>
+
+      <div class="features">
+        <article class="feature reveal">
+          <div class="f-icon">⚡</div>
+          <h3>Ultra hafif</h3>
+          <p>Tauri 2 + Rust. Electron yok, şişkin Chromium paketi yok. Kurulum birkaç megabyte;
+            açılış göz açıp kapayıncaya kadar.</p>
+        </article>
+        <article class="feature reveal">
+          <div class="f-icon">🧩</div>
+          <h3>Çevrimiçi mod havuzu</h3>
+          <p>YIKIM çekirdeği, YIKIM Plus ve arayüz modları GitHub Releases'ten SHA-256 doğrulamasıyla
+            iner. Sürümüne uygun jar otomatik seçilir, güncellemeler arka planda kurulur.</p>
+        </article>
+        <article class="feature reveal">
+          <div class="f-icon">🎮</div>
+          <h3>1.21.x &amp; 26.x</h3>
+          <p>1.21'den 1.21.11'e ve 26.1'den 26.3'e kadar geniş sürüm desteği. Fabric mod
+            paketleri, otomatik loader kurulumu ve sürüme özel uyum adaptörleri.</p>
+        </article>
+        <article class="feature reveal">
+          <div class="f-icon">✨</div>
+          <h3>Kozmetikler</h3>
+          <p>Pelerin, elytra, kanatlar ve daha fazlası; hesabına bağlı kaydedilir, başka cihazda
+            da yanına gelir. Herkes kendi görünümünü özelleştirebilir.</p>
+        </article>
+        <article class="feature reveal">
+          <div class="f-icon">🔐</div>
+          <h3>Güvenli hesaplar</h3>
+          <p>Microsoft hesabıyla giriş veya offline hesap. Token'lar yerelde şifreli saklanır;
+            hiçbir gizli bilgi launcher paketine gömülmez.</p>
+        </article>
+        <article class="feature reveal">
+          <div class="f-icon">💬</div>
+          <h3>Sosyal &amp; topluluk</h3>
+          <p>Arkadaşlar, partiler, oyun içi sohbet ve Discord doğrulama. Sunucu köprüsü
+            üzerinden launcher dışına çıkmadan iletişimde kal.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- EKRANLAR -->
+    <section class="section screens-section" id="ekranlar">
+      <div class="section-head reveal">
+        <span class="eyebrow">Gözat</span>
+        <h2>Modern, sade,<br /><span class="grad-text">OneClient'tan esinlenmiş</span> arayüz.</h2>
+        <p>Koyu teması, turuncu vurguları ve sakin animasyonlarıyla gözü yormayan bir launcher.
+          Tasarım felsefemizde OneClient'ın akıcı ve zarif duruşundan ilham aldık; tüm kod ve
+          bileşenler YIKIMLient için sıfırdan yazıldı.</p>
+      </div>
+      <div class="shots">
+        <figure class="shot reveal">
+          <div class="shot-frame"><img src="shots/katalog.png" alt="YIKIMLient mod kataloğu ekranı" loading="lazy" /></div>
+          <figcaption><strong>Mod kataloğu</strong><span>Fabric modlarını tek tıkla kur, sürümler arasında gez.</span></figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <div class="shot-frame"><img src="shots/kozmetik.png" alt="YIKIMLient kozmetik düzenleme ekranı" loading="lazy" /></div>
+          <figcaption><strong>Kozmetik stüdyosu</strong><span>Pelerin, elytra ve kanatlarını canlı önizle.</span></figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <div class="shot-frame"><img src="shots/modlar.png" alt="YIKIMLient kurulu modlar ekranı" loading="lazy" /></div>
+          <figcaption><strong>Mod yönetimi</strong><span>Kurulu modları aç/kapat, güncelle ve düzenle.</span></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- MODLAR -->
+    <section class="section mods-section" id="modlar">
+      <div class="mods-glow" aria-hidden="true"></div>
+      <div class="mods-inner">
+        <div class="section-head reveal">
+          <span class="eyebrow">Nasıl çalışır?</span>
+          <h2>Modlar launcher'da değil,<br /><span class="grad-text">GitHub'da.</span></h2>
+        </div>
+        <ol class="steps">
+          <li class="reveal">
+            <span class="step-no">01</span>
+            <h3>Manifesti oku</h3>
+            <p>Launcher açılışta küçük bir <code>sicak.json</code> dosyasını indirir. Hangi
+              sürüm için hangi jar'ın hangi SHA-256 ile sunulduğunu buradan öğrenir.</p>
+          </li>
+          <li class="reveal">
+            <span class="step-no">02</span>
+            <h3>Eksikleri indir</h3>
+            <p>Çekirdek jar'lar küçüktür ve her sürüm için iner. Plus ve arayüz jar'ları yalnızca
+              ihtiyaç duyduğun Minecraft sürümü için indirilir; yarım dosya kuruluma asla girmez.</p>
+          </li>
+          <li class="reveal">
+            <span class="step-no">03</span>
+            <h3>Doğrula &amp; kur</h3>
+            <p>Her dosyanın SHA-256'sı doğrulanır, ardından atomik olarak mods klasörüne
+              kopyalanır. Eski sürümler otomatik temizlenir; "duplicate mod id" sorunu oluşmaz.</p>
+          </li>
+          <li class="reveal">
+            <span class="step-no">04</span>
+            <h3>Güncel kal</h3>
+            <p>Her açılışta kontrol tekrarlanır. Yeni bir yapı yayınlandıysa launcher hiç
+              güncellenmeden modun yeni sürümü otomatik kurulur.</p>
+          </li>
+        </ol>
+        <div class="mods-cta reveal">
+          <a class="btn btn-primary" href="https://github.com/YKSAMI1/yikimlient/releases/tag/sicak" target="_blank" rel="noopener">
+            <span class="btn-icon">📦</span> Mod havuzunu gör
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/YKSAMI1/yikimlient" target="_blank" rel="noopener">Kaynak kodu ↗</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- SSS -->
+    <section class="section" id="sss">
+      <div class="section-head reveal">
+        <span class="eyebrow">Sık sorulanlar</span>
+        <h2>Merak edilenler</h2>
+      </div>
+      <div class="faq">
+        <details class="reveal" open>
+          <summary>YIKIMLient ücretsiz mi?</summary>
+          <p>Evet. Launcher tamamen ücretsizdir, reklam içermez ve kaynak kodu GPL-3.0 lisansıyla
+            GitHub'da açıktır.</p>
+        </details>
+        <details class="reveal">
+          <summary>Linux'ta çalışır mı?</summary>
+          <p>Evet. GitHub Actions üzerinde her sürüm için <code>.deb</code> ve <code>.AppImage</code>
+            paketleri derlenir. Yükleme sayfası işletim sistemini algılayıp doğru dosyayı önerir.</p>
+        </details>
+        <details class="reveal">
+          <summary>Modlar nereden geliyor?</summary>
+          <p>Launcher'ın içinde gömülü jar taşınmaz. Tüm modlar GitHub Releases'teki
+            <code>sicak</code> havuzundan SHA-256 doğrulamasıyla indirilir ve sürümüne göre kurulur.</p>
+        </details>
+        <details class="reveal">
+          <summary>Hesaplarım güvende mi?</summary>
+          <p>Kimlik bilgileri launcher paketine veya depoya gömülmez. Oturum verileri yalnızca
+            senin cihazında şifreli olarak saklanır.</p>
+        </details>
+        <details class="reveal">
+          <summary>Tasarım başka bir launcher'a mı benziyor?</summary>
+          <p>Arayüz tasarımında OneClient'ın sade ve akıcı dilinden esinlendik. Kod, bileşenler
+            ve grafikler YIKIMLient için özgün olarak geliştirilmiştir.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <img src="logo.png" alt="" width="28" height="28" />
+        <span>YIKIMLient</span>
+      </div>
+      <p>Topluluk tarafından geliştirilen açık kaynak Minecraft launcher.</p>
+      <div class="footer-links">
+        <a href="https://github.com/YKSAMI1/yikimlient" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/YKSAMI1/yikimlient/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/YKSAMI1/yikimlient/blob/main/LICENSE" target="_blank" rel="noopener">GPL-3.0</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="main.js" defer></script>
+</body>
+</html>

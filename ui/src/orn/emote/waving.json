@@ -1,0 +1,120 @@
+{
+    "name": {
+        "translate": "emotecraft.emote.waving.name"
+    },
+    "author": {
+        "player": {
+            "id": [2143116393, -1362800877, -2082782478, 1380574660]
+        },
+        "extra": [
+            " §7KosmX"
+        ],
+        "color": "#ffffff"
+    },
+    "description": {
+        "translate": "emotecraft.emote.waving.description"
+    },
+    "uuid": "33b912f8-0aa0-45e6-a2d4-9b5677e6f35c",
+    "emote": {
+        "beginTick": 0,
+        "endTick": 50,
+        "stopTick": 54,
+        "degrees": true,
+        "previewTick": 10,
+        "moves": [
+            {
+                "tick": 0,
+                "easing": "OutBack",
+                "rightArm": {
+                    "yaw": 0,
+                    "roll": 0
+                },
+                "leftArm": {
+                    "roll": 0
+                }
+            },
+            {
+                "tick": 8,
+                "easing": "OutBack",
+                "rightArm": {
+                    "yaw": -90,
+                    "roll": -90
+                }
+            },
+            {
+                "tick": 10,
+                "easing": "InOutSine",
+                "rightArm": {
+                    "roll": -185
+                }
+            },
+            {
+                "tick": 15,
+                "easing": "InOutSine",
+                "rightArm": {
+                    "roll": -95
+                }
+            },
+            {
+                "tick": 20,
+                "easing": "InOutSine",
+                "rightArm": {
+                    "roll": -185
+                }
+            },
+            {
+                "tick": 25,
+                "easing": "InOutSine",
+                "rightArm": {
+                    "roll": -95
+                }
+            },
+            {
+                "tick": 30,
+                "easing": "InOutSine",
+                "rightArm": {
+                    "roll": -185
+                }
+            },
+            {
+                "tick": 35,
+                "easing": "InOutSine",
+                "rightArm": {
+                    "roll": -95
+                }
+            },
+            {
+                "tick": 40,
+                "easing": "InOutSine",
+                "rightArm": {
+                    "roll": -185
+                }
+            },
+            {
+                "tick": 46,
+                "easing": "InOutSine",
+                "rightArm": {
+                    "roll": -95
+                }
+            },
+            {
+                "tick": 49,
+                "easing": "OutBack",
+                "rightArm": {
+                    "yaw": -90
+                }
+            },
+            {
+                "tick": 50,
+                "easing": "OutBack",
+                "rightArm": {
+                    "yaw": 0,
+                    "roll": 0
+                },
+                "leftArm": {
+                    "roll": 0
+                }
+            }
+        ]
+    }
+}

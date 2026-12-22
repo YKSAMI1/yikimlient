@@ -1,0 +1,22 @@
+# bağımlılıklar / derleme çıktıları
+node_modules/
+dist/
+ui/dist/
+src-tauri/target/
+src-tauri/resources/ui/
+src-tauri/resources/mods/*.jar
+*.log
+
+# ortam dosyaları ve imza anahtarları
+.env
+.env.*
+*.pem
+*.key
+*.sig
+!*.key.pub
+
+# işletim sistemi / editör
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

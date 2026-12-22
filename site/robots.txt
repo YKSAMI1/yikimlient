@@ -1,0 +1,4 @@
+﻿User-agent: *
+Allow: /
+Sitemap: https://yksami1.github.io/yikimlient/sitemap.xml
+
