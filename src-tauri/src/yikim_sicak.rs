@@ -42,7 +42,6 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::core;
-use crate::instances;
 use crate::yikim_mod;
 
 /// Sabit sorun URL'si: "sicak" adlı GitHub release'in asset'leri her yayınla
@@ -152,24 +151,18 @@ fn paket_gerekli(e: &SicakModEntry, surumler: &[String]) -> bool {
     false
 }
 
-/// İndirilecek paketler için hedef Minecraft sürümleri: açıkça verilmişse
-/// yalnız o sürüm, değilse kurulu Fabric kurulumlarının sürümleri.
+/// İndirilecek paketler için hedef Minecraft sürümleri.
+///
+/// Açıkça bir sürüm verilmişse (başlatma / kurulum) yalnız o sürüm döner:
+/// Plus ve arayüz jar'ları sadece o sürüm için indirilir. Hedef yoksa
+/// (launcher açılışı) boş döner — açılış senkronu yalnızca çekirdek `mods`
+/// jar'larını tazeler; kullanıcının açmadığı sürümlerin ~90 MB'lık Plus
+/// paketleri arka planda indirilmez.
 fn hedef_surumler(hedef_mc: Option<&str>) -> Vec<String> {
-    if let Some(mc) = hedef_mc {
-        return vec![mc.to_string()];
+    match hedef_mc {
+        Some(mc) => vec![mc.to_string()],
+        None => Vec::new(),
     }
-    let mut out = Vec::new();
-    if let Ok(rd) = fs::read_dir(core::instances_dir()) {
-        for girdi in rd.filter_map(|e| e.ok()) {
-            let id = girdi.file_name().to_string_lossy().to_string();
-            if let Some(inst) = instances::Instance::load(&id) {
-                if inst.mod_loader == "fabric" && !out.contains(&inst.mc_version) {
-                    out.push(inst.mc_version);
-                }
-            }
-        }
-    }
-    out
 }
 
 fn manifest_yolu() -> PathBuf {
@@ -553,21 +546,12 @@ pub async fn yazi_senkonize(handle: tauri::AppHandle, hedef_mc: Option<&str>) ->
         }
     }
 
-    // Yeni kurulan jar'ların zaten kurulmuş instance'lara uygulanması:
-    // oyun açıkken jar kilitli olur — install_from sessizce atlar, bir
-    // sonraki açılışta güncellenir (yikim_mod bunu güvenli yapıyor).
-    if let Ok(rd) = fs::read_dir(core::instances_dir()) {
-        for girdi in rd.filter_map(|e| e.ok()) {
-            let id = girdi.file_name().to_string_lossy().to_string();
-            if let Some(inst) = instances::Instance::load(&id) {
-                match yikim_mod::ensure_installed(&handle, &inst) {
-                    Ok(true) => core::yikim_log(format!("sicak: '{id}' güncellendi")),
-                    Ok(false) => {}
-                    Err(h) => core::yikim_log(format!("sicak: '{id}' tazelenemedi — {h}")),
-                }
-            }
-        }
-    }
+    // NOT: Burada TÜM kurulu instance'lar gezilmez. Jarlar her başlatmada
+    // (ve paket kurulumunda) o kurulum için `yikim_mod::ensure_installed` ile
+    // zaten tazelenir. Açılışta hepsini gezmek, kullanıcı hiçbirini açmasa
+    // bile diskte kopyalama/temizlik yapıp "modlar güncelleniyor" hissi
+    // veriyordu. `handle` parametresi imza uyumu için korunur.
+    let _ = &handle;
     Ok(())
 }
 

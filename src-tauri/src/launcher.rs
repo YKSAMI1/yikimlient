@@ -1126,11 +1126,20 @@ pub async fn download_all_for_version(
 
     yikim_log(format!("indirme planı: {} dosya", jobs.len()));
 
+    // Tüm dosyalar yerinde ve doğruysa indirme aşaması hiç yoktur: ilerleme
+    // olayı yayılmaz, arayüz "Dosyalar indiriliyor" göstermez.
+    if jobs.is_empty() {
+        return Ok(());
+    }
+
     let handle2 = handle.clone();
     download_many(
         jobs,
         DlOpts::default(),
         move |p| {
+            if p.total_files == 0 {
+                return;
+            }
             let pct = percent_base
                 + ((p.done_files as f32 / p.total_files.max(1) as f32) * percent_span as f32) as u8;
             let pct = pct.min(percent_base + percent_span);

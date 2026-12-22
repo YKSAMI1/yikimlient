@@ -1889,8 +1889,12 @@ pub async fn install_mrpack(
         pack_adim_k(handle, kimlik, ADIM_OVERRIDE, "bitti", 0, 0, "yapılandırma dosyası yok");
     }
 
-    // indirilecek dosyalar
+    // indirilecek dosyalar — yerdeki kopyası sha1 ile eşleşenler KUYRUĞA
+    // girmez. Böylece güncellemede "N mod indiriliyor" sayacı yalnız gerçekten
+    // inecek dosyaları gösterir; her açılış/kurulum "modlar güncelleniyor"
+    // gibi görünmez.
     let mut jobs: Vec<(String, std::path::PathBuf, Option<String>)> = Vec::new();
+    let mut guncel = 0usize;
     if let Some(files) = index["files"].as_array() {
         for f in files {
             let path = f["path"].as_str().unwrap_or("");
@@ -1919,12 +1923,21 @@ pub async fn install_mrpack(
                 crate::core::yikim_log(format!("mrpack: geçersiz SHA1 atlandı: {path}"));
                 continue;
             }
-            jobs.push((url.into(), inst_dir.join(goreli), Some(sha.to_lowercase())));
+            let hedef = inst_dir.join(goreli);
+            if crate::util::verify_sha1(&hedef, sha) {
+                guncel += 1;
+                continue;
+            }
+            jobs.push((url.into(), hedef, Some(sha.to_lowercase())));
         }
     }
     let toplam = jobs.len();
     let kuyruk_not = if toplam == 0 {
-        "paket indirilebilir dosya içermiyor".to_string()
+        if guncel > 0 {
+            format!("tüm modlar güncel ({guncel} dosya)")
+        } else {
+            "paket indirilebilir dosya içermiyor".to_string()
+        }
     } else {
         format!("{toplam} dosya kuyruğa alındı")
     };
@@ -2239,22 +2252,43 @@ pub async fn install_cfpack(
     let total = files.len();
     let mut jobs: Vec<(String, std::path::PathBuf)> = Vec::new();
     let mut cozulemeyen = 0usize;
+    let mut guncel = 0usize;
     if total > 0 {
         use futures_util::stream::{self, StreamExt};
         let isler = files.iter().cloned().map(|f| async move {
             let pid = f["projectID"].as_u64().unwrap_or(0);
             let fid = f["fileID"].as_u64().unwrap_or(0);
-            cf_resolve_file(pid, fid).await
+            // Manifestte dosya hash'i varsa (algo 1 = SHA1) eşleşen yerel
+            // dosyayı atlamak için kullanılır.
+            let sha1 = f["hashes"]
+                .as_array()
+                .and_then(|a| a.iter().find(|x| x["algo"].as_u64() == Some(1)))
+                .and_then(|x| x["value"].as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            (cf_resolve_file(pid, fid).await, sha1)
         });
         let mut akis = stream::iter(isler).buffer_unordered(16);
         let mut islenen = 0usize;
-        while let Some(sonuc) = akis.next().await {
+        while let Some((sonuc, sha1)) = akis.next().await {
             islenen += 1;
             match sonuc {
                 Some((url, fname)) => {
                     if let Some(ad) = crate::core::guvenli_dosya_adi(&fname) {
                         if crate::core::indirme_url_guvenli(&url) {
-                            jobs.push((url, inst_dir.join("mods").join(ad)));
+                            let hedef = inst_dir.join("mods").join(ad);
+                            let yeterli = sha1.len() == 40 && sha1.chars().all(|c| c.is_ascii_hexdigit());
+                            let zaten_var = if yeterli {
+                                crate::util::verify_sha1(&hedef, &sha1)
+                            } else {
+                                hedef.is_file()
+                            };
+                            if zaten_var {
+                                guncel += 1;
+                            } else {
+                                jobs.push((url, hedef));
+                            }
                         } else {
                             cozulemeyen += 1;
                         }
@@ -2281,18 +2315,27 @@ pub async fn install_cfpack(
             "CurseForge paketi: {cozulemeyen}/{total} dosya çözümlenemedi (atlandı)"
         ));
     }
-    if total > 0 && jobs.is_empty() {
+    if total > 0 && jobs.is_empty() && cozulemeyen >= total {
         return Err(format!(
             "paket dosyaları çözümlenemedi ({total} dosya) — CurseForge erişimi engellenmiş olabilir"
         ));
     }
 
+    let kuyruk_not = if jobs.is_empty() {
+        if guncel > 0 {
+            format!("tüm modlar güncel ({guncel} dosya)")
+        } else {
+            "indirilecek dosya yok".to_string()
+        }
+    } else {
+        format!("{} dosya kuyruğa alındı", jobs.len())
+    };
     pack_adim_k(handle, kimlik,
         ADIM_MODLAR,
         if jobs.is_empty() { "bitti" } else { "aktif" },
         0,
         jobs.len() as u32,
-        &format!("{} dosya kuyruğa alındı", jobs.len()),
+        &kuyruk_not,
     );
     let mut package_err: Option<String> = None;
     if !jobs.is_empty() {

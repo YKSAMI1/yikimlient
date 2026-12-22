@@ -21,6 +21,9 @@ pub struct Instance {
     pub last_played: i64,
     pub playtime_ms: i64,
     pub source_pack: Option<String>, // modrinth/curseforge pack'ten geldiyse
+    /// Kurulu mod paketinin sürüm kimliği. Explore sayfası "en son sürüm mü?"
+    /// kararını bununla verir: eşitse indirmeden doğrudan aç, farklıysa güncelle.
+    pub source_version_id: Option<String>,
     pub cover: Option<String>,       // kurulum kapak fotoğrafı (dosya yolu, opsiyonel)
     // "Özel" preset (v0.3.15): her şeyi oyuncu ayarlar, launcher değerlere karışmaz.
     pub view_distance: Option<u32>,     // doğrudan options.txt renderDistance (None = dokunma)
@@ -47,6 +50,7 @@ impl Default for Instance {
             last_played: 0,
             playtime_ms: 0,
             source_pack: None,
+            source_version_id: None,
             cover: None,
             view_distance: None,
             custom_vm_args: None,

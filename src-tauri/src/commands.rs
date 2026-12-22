@@ -3054,6 +3054,7 @@ pub async fn cmd_install_pack_files(
         name: if pack_name.trim().is_empty() { "Mod Paketi".into() } else { pack_name },
         icon: icon.unwrap_or_else(|| "\u{1f4e6}".into()),
         source_pack: Some(format!("{source}:{project_id}")),
+        source_version_id: if version_id.trim().is_empty() { None } else { Some(version_id.clone()) },
         ..Default::default()
     };
     // aynı paket aynı anda iki kez kurulmasın (farklı paketler serbest)
@@ -3126,6 +3127,46 @@ pub async fn cmd_install_pack_files(
                 Err(e)
             }
         }
+    }
+    .await;
+    kilidi_birak(&kilit);
+    sonuc
+}
+
+/// Kurulu bir mod paketini yeni bir sürüme güncelle (yeni kurulum AÇMAZ).
+///
+/// Explore sayfası "sürüm karşılaştır" akışının arka ucu: kayıtlı
+/// `source_version_id` istenen sürümle aynıysa bu komut hiç çağrılmaz
+/// (doğrudan açılır). Farklıysa mevcut kurulumun dizininde paket manifesti
+/// uygulanır; sha1'i eşleşen dosyalar atlanır, yalnız değişen/eksik dosyalar
+/// iner. Hata olursa kurulum SİLİNMEZ — kullanıcının mevcut paketi yerinde kalır.
+#[tauri::command]
+pub async fn cmd_update_pack(
+    app: AppHandle,
+    instance_id: String,
+    source: String,
+    project_id: String,
+    version_id: String,
+) -> Result<Instance, String> {
+    let mut inst = Instance::load(&instance_id).ok_or("kurulum yok")?;
+    let beklenen = format!("{source}:{project_id}");
+    if inst.source_pack.as_deref() != Some(beklenen.as_str()) {
+        return Err("bu kurulum seçilen mod paketine ait değil".into());
+    }
+    let kilit = beklenen;
+    kilidi_al(&kilit)?;
+    let _oncelik = core::OncelikMuafiyeti::yukselt();
+    let sonuc = async {
+        repos::install_modpack(&app, &instance_id, &source, &project_id, &version_id, &mut inst).await?;
+        inst.source_version_id = Some(version_id.clone());
+        inst.save().ok();
+        paket_sonrasi_hazirla(&app, &instance_id, &mut inst).await?;
+        inst.save()?;
+        let _ = app.emit(
+            "pack-hazir",
+            &serde_json::json!({ "instance_id": inst.id, "ad": inst.name }),
+        );
+        Ok(inst.clone())
     }
     .await;
     kilidi_birak(&kilit);
@@ -3925,7 +3966,16 @@ pub(crate) async fn launch_instance_ici(
     // SICAK KANAL ÖNCE: mod paketi açan/eski kurulumdaki kullanıcı eski sürümle
     // oynuyordu çünkü açılıştaki eşzamansız indirme henüz bitmemişti (v0.9.6).
     // Artık başlatmadan hemen önce senkron tazeleme yapılır: mod kurulumu her
-    // zaman mevcut EN YENİ jar'ı görür.
+    // zaman mevcut EN YENİ jar'ı görür. Yalnızca BU kurulumun MC sürümü için
+    // indirilir; dosyalar zaten güncelse ağ dışında iş yapılmaz.
+    let _ = app.emit(
+        "launch-progress",
+        &launcher::LaunchProgress {
+            stage: "mods".into(),
+            percent: 78,
+            detail: "Mod sürümü kontrol ediliyor".into(),
+        },
+    );
     crate::yikim_sicak::tazele_bekle(app.clone(), Some(inst.mc_version.as_str())).await;
     if let Err(e) = yikim_mod::ensure_installed(&app, &inst) {
         core::yikim_log(format!("YIKIM modu doğrulanamadı (başlatma engellenmedi): {e}"));

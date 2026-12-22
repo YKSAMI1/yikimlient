@@ -1,4 +1,4 @@
-import { el, fmtBytes, icon, invoke, nav, navigate, openExternal, openModal, state, toast } from "../main";
+import { el, fmtBytes, icon, invoke, launchInstance, nav, navigate, openExternal, openModal, state, toast } from "../main";
 import { packKartBaslat, packKartHata, packKartTamam } from "../pack-kur";
 import { ramUyarisiHtml } from "../ram-uyari";
 import { mdToHtml } from "../md";
@@ -926,18 +926,47 @@ async function buildProject(r: SearchResult): Promise<void> {
     list.querySelectorAll<HTMLButtonElement>(".xp-ver-kur").forEach((btn) => {
       btn.addEventListener("click", () => {
         const v = tumVersiyonlar.find((x) => x.id === btn.dataset.id);
-        if (v) void kurVersion(r, v, instSel?.value || "", btn);
+        if (!v) return;
+        const islem = btn.dataset.islem || "kur";
+        // Mod paketi: kurulu sürüm en son sürümse indirmeden doğrudan aç;
+        // eski sürümse yalnız değişen dosyaları güncelle ve aç.
+        if (r.kind === "modpack" && islem === "ac") {
+          void launchInstance(btn.dataset.inst || "");
+          return;
+        }
+        if (r.kind === "modpack" && islem === "guncelle") {
+          void guncelleVeAc(r, v, btn.dataset.inst || "", btn);
+          return;
+        }
+        void kurVersion(r, v, instSel?.value || "", btn);
       });
     });
   }
 
+  /// Bu paketten kurulu kurulumu bul: aynı sürümse "ac", eski sürümse
+  /// "guncelle"; hiç kurulu değilse null.
+  function paketDurumu(v: RepoVersion): { inst: any; durum: "ac" | "guncelle" | null } {
+    const anahtar = `${r.source}:${r.id}`;
+    const eslesen = state.instances.filter((i) => i.source_pack === anahtar);
+    const guncel = eslesen.find((i) => i.source_version_id === v.id);
+    if (guncel) return { inst: guncel, durum: "ac" };
+    if (eslesen.length) return { inst: eslesen[0], durum: "guncelle" };
+    return { inst: null, durum: null };
+  }
+
   function verRow(v: RepoVersion, uyumlu: boolean): string {
     const boyut = v.files[0]?.size || 0;
+    const pd = r.kind === "modpack" ? paketDurumu(v) : { inst: null as any, durum: null as "ac" | "guncelle" | null };
+    const etiket = pd.durum === "ac"
+      ? "Aç"
+      : pd.durum === "guncelle"
+        ? "Güncelle ve Aç"
+        : (r.kind === "modpack" || !isContent ? "Kur" : "İndir");
     return `
       <div class="xp-ver ${uyumlu ? "" : "dim"}">
         <div class="xp-ver-head">
           <b>${v.version_number || v.name}</b>
-          ${uyumlu ? `<span class="xp-ver-ok">uyumlu</span>` : ""}
+          ${pd.durum === "ac" ? `<span class="xp-ver-ok">kurulu</span>` : uyumlu ? `<span class="xp-ver-ok">uyumlu</span>` : ""}
         </div>
         ${v.name && v.name !== v.version_number ? `<div class="xp-ver-name">${v.name}</div>` : ""}
         <div class="xp-ver-meta">
@@ -946,8 +975,8 @@ async function buildProject(r: SearchResult): Promise<void> {
           <span>${v.date ? v.date.slice(0, 10) : ""}</span>
           ${boyut ? `<span>${fmtBytes(boyut)}</span>` : ""}
         </div>
-        <button class="btn ${uyumlu ? "primary" : "ghost"} sm xp-ver-kur" data-id="${v.id}">
-          ${r.kind === "modpack" ? "Kur" : isContent ? "İndir" : "Kur"}
+        <button class="btn ${uyumlu || pd.durum === "ac" ? "primary" : "ghost"} sm xp-ver-kur" data-id="${v.id}" data-islem="${pd.durum || "kur"}" data-inst="${pd.inst?.id || ""}">
+          ${etiket}
         </button>
       </div>
     `;
@@ -1033,6 +1062,34 @@ async function kurVersion(r: SearchResult, v: RepoVersion, instanceId: string, b
     btn.classList.add("ghost");
     setTimeout(() => { btn.innerHTML = eski; btn.classList.add("primary"); btn.classList.remove("ghost"); btn.disabled = false; }, 2200);
   } catch (e) {
+    toast(String(e), "err");
+    btn.disabled = false;
+    btn.innerHTML = eski;
+  }
+}
+
+/// Kurulu mod paketini yeni sürüme güncelle, sonra doğrudan başlat.
+async function guncelleVeAc(
+  r: SearchResult,
+  v: RepoVersion,
+  instanceId: string,
+  btn: HTMLButtonElement,
+): Promise<void> {
+  const eski = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner"></span>`;
+  packKartBaslat(r.title);
+  try {
+    await invoke("cmd_update_pack", {
+      instanceId, source: r.source, projectId: r.id, versionId: v.id,
+    });
+    await import("../main").then((m) => m.refreshState());
+    packKartTamam();
+    btn.disabled = false;
+    btn.innerHTML = eski;
+    await launchInstance(instanceId);
+  } catch (e) {
+    packKartHata(String(e));
     toast(String(e), "err");
     btn.disabled = false;
     btn.innerHTML = eski;

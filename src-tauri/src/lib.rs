@@ -193,6 +193,7 @@ pub fn run() {
             commands::cmd_repos_project,
             commands::cmd_repos_install,
             commands::cmd_install_pack_files,
+            commands::cmd_update_pack,
             commands::cmd_set_instance_java_preset,
             commands::cmd_set_instance_ram,
             commands::cmd_set_instance_custom,
