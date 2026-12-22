@@ -55,9 +55,17 @@ için özgün olarak geliştirilmiştir.
 
 ## Ekran görüntüleri
 
-| Mod kataloğu | Kozmetik stüdyosu | Mod yönetimi |
-| --- | --- | --- |
-| ![Mod kataloğu](site/shots/katalog.png) | ![Kozmetik stüdyosu](site/shots/kozmetik.png) | ![Mod yönetimi](site/shots/modlar.png) |
+![Mod kataloğu](site/shots/katalog.png)
+
+*Mod kataloğu — Fabric ve Forge modlarını tek yerden ara, sürümünü seç ve kur.*
+
+![Kozmetik stüdyosu](site/shots/kozmetik.png)
+
+*Kozmetik stüdyosu — Pelerin, elytra ve skinlerini launcher içinde doğrudan düzenle.*
+
+![Mod yönetimi](site/shots/modlar.png)
+
+*Mod yönetimi — Kurulu modları aç/kapat, güncelle ve düzenle.*
 
 ## Çevrimiçi mod sistemi nasıl çalışır?
 
