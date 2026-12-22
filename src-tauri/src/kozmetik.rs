@@ -307,6 +307,25 @@ pub fn varsayilan_atlas(kanat: bool) -> Option<Vec<String>> {
     bayttan_atlas(if kanat { VARSAYILAN_KANAT } else { VARSAYILAN_PELERIN })
 }
 
+/// Gömülü varsayılanın ÖNİZLEME dosyası (`app_dir/kozmetik-varsayilan/<ad>`).
+///
+/// Önizleme komutları dosya yolu ister (webview `asset://` ile açar). İzni
+/// olmayan hesapta özel tasarım dosyası (hesap deposu) HİÇ verilmemeli; bu
+/// yüzden gömülü varsayılan ayrı bir klasöre yazılır ve yalnız onun yolu
+/// döner. İçerik gömülü PNG ile aynıysa disk yeniden yazılmaz.
+pub fn varsayilan_onizleme_yolu(ad: &str) -> Option<String> {
+    let png = varsayilan_png(ad)?;
+    let dir = crate::core::app_dir().join("kozmetik-varsayilan");
+    let yol = dir.join(ad);
+    if std::fs::read(&yol).ok().as_deref() != Some(png) {
+        let _ = std::fs::create_dir_all(&dir);
+        if std::fs::write(&yol, png).is_err() {
+            return None;
+        }
+    }
+    Some(yol.to_string_lossy().to_string())
+}
+
 /// Ana kopya yoksa gömülü varsayılanı yaz; kozmetik etkinse kurulumlara da
 /// yaz. Zaten var olan tasarıma ASLA dokunmaz.
 pub fn varsayilani_kur(ad: &str) -> usize {
@@ -457,6 +476,13 @@ static UYGULA_KILIT: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// çevrilir. Tasarım hesap deposunda kalır; rol geri gelince yeniden yüklenir.
 pub fn hesap_durumunu_uygula(anahtar: &str) -> usize {
     let _kilit = UYGULA_KILIT.lock().unwrap_or_else(|e| e.into_inner());
+    hesap_durumunu_uygula_kilitsiz(anahtar)
+}
+
+/// `hesap_durumunu_uygula` gövdesi — kilit ÇAĞIRANDA alınır. İçeride tekrar
+/// kilit istememek için ayrı fonksiyon (v0.10.53: aynı mutex'i yeniden almak
+/// tüm arayüzü/komutları kilitliyordu).
+fn hesap_durumunu_uygula_kilitsiz(anahtar: &str) -> usize {
     let izinli = ozel_izinli(anahtar);
     // Çok launcher koruması: BAŞKA hesabın oyunu açık olan kuruluma DOKUNMA.
     let hesap_id = crate::commands::load_accounts()
@@ -520,7 +546,7 @@ pub fn hesap_durumunu_uygula(anahtar: &str) -> usize {
         {
             continue; // başka hesabın oyunu açık: bu kurulumun dosyaları korunur
         }
-        yazilan += hesap_durumunu_uygula_tek(&inst, anahtar);
+        yazilan += hesap_durumunu_uygula_tek_kilitsiz(&inst, anahtar);
     }
     yazilan
 }
@@ -549,6 +575,15 @@ pub fn hesap_durumunu_uygula_tek(
     anahtar: &str,
 ) -> usize {
     let _kilit = UYGULA_KILIT.lock().unwrap_or_else(|e| e.into_inner());
+    hesap_durumunu_uygula_tek_kilitsiz(inst, anahtar)
+}
+
+/// `hesap_durumunu_uygula_tek` gövdesi — kilit çağıranda; global uygulama
+/// aynı kilidi paylaşıp bu iç fonksiyonu doğrudan çağırır.
+fn hesap_durumunu_uygula_tek_kilitsiz(
+    inst: &crate::instances::Instance,
+    anahtar: &str,
+) -> usize {
     let mut yazilan = 0usize;
     let izinli = ozel_izinli(anahtar);
     for ad in ["pelerin.png", "elytra.png"] {

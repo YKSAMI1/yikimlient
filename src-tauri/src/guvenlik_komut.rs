@@ -150,13 +150,33 @@ pub async fn rol_tazele() {
 /// kontrolü burada yapılır; arayüz `yikim:yetki` olayıyla tazelenir.
 pub fn rol_yoklamayi_baslat(app: tauri::AppHandle) {
     tauri::async_runtime::spawn(async move {
-        // Açılışta hesap/oturum otursun; ilk tur 10 sn sonra.
-        tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+        // Açılışta hesap/oturum otursun; ilk tur 2 sn sonra.
+        // Bot rolü/etiketi algıladığı an launcher'a yansısın diye sık yoklama
+        // (v0.10.53: 10 sn ilk gecikme + 5 sn döngü "geç geldi" şikâyetiydi).
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
         loop {
             rol_kilidini_yokla(Some(&app)).await;
-            tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+            tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
         }
     });
+}
+
+/// Yerel yetki kaydında yalnız doğrulama/rol alanlarını güncelle.
+/// Kayıt yoksa oluşturmaz (ad/tur boş kalmasın); sahip kilidi ve offline
+/// izin süresi korunur.
+fn yerel_rol_dogrulama_yaz(h: &HesapKimlik, dogrulandi: bool, rol_yol: bool) {
+    let liste = guvenlik::hesaplari_oku();
+    let Some(mut k) = liste.into_iter().find(|k| k.anahtar == h.anahtar) else {
+        return;
+    };
+    if k.dogrulandi == dogrulandi && k.rol_yol == rol_yol && k.kozmetik_serbest == dogrulandi {
+        return;
+    }
+    k.dogrulandi = dogrulandi;
+    k.rol_yol = rol_yol;
+    k.kozmetik_serbest = dogrulandi;
+    k.guncellendi = crate::core::now_millis();
+    guvenlik::hesap_kaydet(&k);
 }
 
 /// Tek tur: sunucudan rol/bağlantı durumunu sor; çizim izni değiştiyse
@@ -181,12 +201,17 @@ pub async fn rol_kilidini_yokla(app: Option<&tauri::AppHandle>) {
     let rol_yol = v.get("rol_yol").and_then(|x| x.as_bool()).unwrap_or(false);
     let baglandi = v.get("baglandi").and_then(|x| x.as_bool()).unwrap_or(false);
     let once = hesap_yetki::yerel_yetki(&h.anahtar);
-    if once.rol_yol != rol_yol {
-        let _ = guvenlik::rol_yol_yaz(&h.anahtar, rol_yol);
-    }
     // Orijinal isimle sifre dogrulandiysa hesap zaten dogrulanmistir; bot
     // baglantisi tekrar aranmaz (rol sunucudan gelir).
     let dogrulandi = orijinal_parola_dogrulandi(&h) || (once.dogrulandi && baglandi);
+    let rol_degisti = once.rol_yol != rol_yol;
+    let dogrulama_degisti = once.dogrulandi != dogrulandi;
+    if rol_degisti || dogrulama_degisti {
+        // Yerel kaydı da API'nin son bildiği duruma getir: `hesap_durumunu_uygula`
+        // ve çevrimdışı fail-open kapısı bu kaydı okur; bayat "doğrulandı"
+        // rol düşüşünde özel kozmetiği açık bırakırdı.
+        yerel_rol_dogrulama_yaz(&h, dogrulandi, rol_yol);
+    }
     let simdi = hesap_yetki::HesapYetki {
         anahtar: once.anahtar.clone(),
         ad: once.ad.clone(),
@@ -198,11 +223,21 @@ pub async fn rol_kilidini_yokla(app: Option<&tauri::AppHandle>) {
         sahip_kilidi: once.sahip_kilidi,
     };
     let cizim_serbest = hesap_yetki::cizim_izinli(&simdi);
-    if hesap_yetki::cizim_izinli(&once) == cizim_serbest {
-        return; // izin değişmedi: dosyalara dokunma
+    let izin_degisti = hesap_yetki::cizim_izinli(&once) != cizim_serbest;
+    if !izin_degisti && !rol_degisti && !dogrulama_degisti {
+        return; // hiçbir şey değişmedi: dosyalara dokunma
     }
-    guvenlik::aktif_hesap_yaz(&h.anahtar);
-    crate::kozmetik::hesap_durumunu_uygula(&h.anahtar);
+    if izin_degisti {
+        guvenlik::aktif_hesap_yaz(&h.anahtar);
+        crate::kozmetik::hesap_durumunu_uygula(&h.anahtar);
+        // Katalog + kurulum kopyaları + açık oyundaki mod için değişim işareti:
+        // etiket kalkınca oyun içi gardırop da yalnız varsayılan YIKIM
+        // pelerini/elitrasını görür; etiket gelince özel tasarım geri döner.
+        crate::kozmetik_kopru::katalog_yenile_anahtar(
+            &h.uuid.replace('-', "").to_lowercase(),
+            &h.anahtar,
+        );
+    }
     if let Some(app) = app {
         let _ = app.emit(
             "yikim:yetki",
@@ -345,10 +380,6 @@ pub async fn cmd_guvenlik_durum(app: tauri::AppHandle) -> Result<serde_json::Val
                     .and_then(|x| x.as_str())
                     .unwrap_or_default()
                     .to_string();
-                // Rol değiştiyse (verildi / kaldırıldı) yerel kaydı güncelle.
-                if yerel.rol_yol != rol_yol {
-                    guvenlik::rol_yol_yaz(&h.anahtar, rol_yol);
-                }
                 // Discord adı oyun içi "Hesaplar" panelinde gösterilir.
                 if !discord_ad.trim().is_empty() {
                     guvenlik::discord_ad_yaz(&h.anahtar, discord_ad.trim());
@@ -365,6 +396,15 @@ pub async fn cmd_guvenlik_durum(app: tauri::AppHandle) -> Result<serde_json::Val
     // `/bagla` adımı tekrar istenmez (rol bilgisi orijinal ms hesaptan gelir).
     let orij_parola = hesap.as_ref().map(orijinal_parola_dogrulandi).unwrap_or(false);
     let dogrulandi = orij_parola || (yerel.dogrulandi && baglandi);
+    // Rol/doğrulama değiştiyse (verildi / kaldırıldı) yerel kaydı güncelle
+    // (hesap_durumunu_uygula ve fail-open bu kaydı okur). API kapalıysa dokunma.
+    if api_acik {
+        if let Some(h) = hesap.as_ref() {
+            if yerel.rol_yol != rol_yol || yerel.dogrulandi != dogrulandi {
+                yerel_rol_dogrulama_yaz(h, dogrulandi, rol_yol);
+            }
+        }
+    }
     let etkin_baglandi = baglandi || orij_parola;
     if !etkin_baglandi {
         neden = "baglanti_yok".into();
@@ -398,6 +438,12 @@ pub async fn cmd_guvenlik_durum(app: tauri::AppHandle) -> Result<serde_json::Val
             let once = hesap_yetki::cizim_izinli(&yerel);
             if once != cizim_serbest {
                 crate::kozmetik::hesap_durumunu_uygula(&h.anahtar);
+                // Katalog + dosyalar + değişim işareti: açık oyundaki mod da
+                // anında görsün (etiket kalktı/geri geldi).
+                crate::kozmetik_kopru::katalog_yenile_anahtar(
+                    &h.uuid.replace('-', "").to_lowercase(),
+                    &h.anahtar,
+                );
                 kilit_degisti = true;
             }
         }
@@ -406,8 +452,9 @@ pub async fn cmd_guvenlik_durum(app: tauri::AppHandle) -> Result<serde_json::Val
         // işareti hem de AÇIK OYUN anında güncellenir — menü değiştirmeye
         // gerek kalmaz. `degisim.json` işareti modun hemen okumasını sağlar.
         let dogrulandi_degisti = yerel.dogrulandi != dogrulandi;
-        if dogrulandi_degisti && dogrulandi {
+        if dogrulandi_degisti {
             guvenlik::degisim_isareti_yaz("dogrulama", &h.anahtar);
+            kilit_degisti = true;
         }
     }
 
@@ -824,9 +871,18 @@ pub async fn cmd_hesap_yetki() -> Result<serde_json::Value, String> {
 }
 
 /// Bir hesabın kozmetiğini kurulumlara uygula (hesap değişince çağrılır).
+///
+/// v0.10.53: senkron komuttu — disk yazımı sürerken ana iş parçacığını
+/// tutuyor, kilit çakışmasında tüm arayüz (sekmeler, Durdur, kapatma)
+/// donuyordu. Artık `spawn_blocking` içinde çalışır.
 #[tauri::command]
-pub fn cmd_hesap_kozmetik_uygula(anahtar: String) -> Result<serde_json::Value, String> {
-    let yazilan = crate::kozmetik::hesap_durumunu_uygula(&anahtar);
-    guvenlik::aktif_hesap_yaz(&anahtar);
+pub async fn cmd_hesap_kozmetik_uygula(anahtar: String) -> Result<serde_json::Value, String> {
+    let yazilan = tauri::async_runtime::spawn_blocking(move || {
+        let yazilan = crate::kozmetik::hesap_durumunu_uygula(&anahtar);
+        guvenlik::aktif_hesap_yaz(&anahtar);
+        yazilan
+    })
+    .await
+    .map_err(|e| e.to_string())?;
     Ok(json!({ "tamam": true, "yazilan": yazilan }))
 }

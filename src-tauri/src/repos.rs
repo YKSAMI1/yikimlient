@@ -1936,6 +1936,11 @@ pub async fn install_mrpack(
         &kuyruk_not,
     );
     if toplam > 0 {
+        crate::core::kurulum_log(
+            handle,
+            &inst.id,
+            format!("Yeni sürümlü modlar indiriliyor ({toplam} mod)"),
+        );
         // Tek dosyanın hatası tüm paketi düşürmesin: indirme motoru diğerlerini
         // yine indirir; yalnız hiçbir dosya inmediyse hata ver.
         let h = handle.clone();
@@ -2291,6 +2296,11 @@ pub async fn install_cfpack(
     );
     let mut package_err: Option<String> = None;
     if !jobs.is_empty() {
+        crate::core::kurulum_log(
+            handle,
+            &inst.id,
+            format!("Yeni sürümlü modlar indiriliyor ({} mod)", jobs.len()),
+        );
         let (ok, hatalar) =
             indir_esnek(handle, kimlik, ADIM_MODLAR, jobs, crate::core::oneri_concurrency()).await;
         if !hatalar.is_empty() {

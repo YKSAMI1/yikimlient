@@ -263,6 +263,8 @@ export class Sahne {
     private rafId = 0;
     private canvas: HTMLCanvasElement | null = null;
     private boyutla: (() => void) | null = null;
+    /** Tuval/kapsayıcı kutusu değişince yeniden boyutlandırma (window.resize yetmez). */
+    private boyutGozlemci: ResizeObserver | null = null;
     private zaman = 0;
     /** yatay yörünge: vitrinde sürükleyerek karakterin etrafında dönülür */
     private kameraAci = 0;
@@ -355,6 +357,9 @@ export class Sahne {
             });
         }
         this.scene.clear(); // ışıklar dahil; kur() yeniden ekler
+        // Bekleyen ağ yüklemeleri eski sahneye mesh kurmasın.
+        ++this.pelerinJeton;
+        ++this.kanatJeton;
         this.kok = null;
         this.pelerinGrup = null;
         this.pelerinSarkac = null;
@@ -405,14 +410,25 @@ export class Sahne {
         this.yorungeKur(canvas);
         this.boyutla = () => {
             if (!this.renderer) return;
-            const w = canvas.clientWidth || canvas.parentElement?.clientWidth || 320;
-            const h = canvas.clientHeight || 300;
+            const w = canvas.clientWidth;
+            const h = canvas.clientHeight;
+            // Gizli/0 boyutlu kutu: 320/300 uydurma ölçüsü karakteri "basık"
+            // gösteriyordu. Ölçü gelene kadar bekle; ResizeObserver görünür
+            // olunca tekrar çağırır.
+            if (w < 1 || h < 1) return;
             this.renderer.setSize(w, h, false);
-            this.camera.aspect = w / Math.max(1, h);
+            this.camera.aspect = w / h;
             this.camera.updateProjectionMatrix();
         };
         this.boyutla();
         window.addEventListener("resize", this.boyutla);
+        // Kutu yerleşimi (kenar çubuğu, sayfa geçişi, pencere) değişince tuval
+        // ölçüsü değişir; yalnız `window.resize` yetmiyordu.
+        if (typeof ResizeObserver !== "undefined") {
+            this.boyutGozlemci = new ResizeObserver(() => this.boyutla?.());
+            this.boyutGozlemci.observe(canvas);
+            if (canvas.parentElement) this.boyutGozlemci.observe(canvas.parentElement);
+        }
         this.baslatDongu();
         // askılı skin'i kurma sırasında yeniden besle
         if (this._bekleyenSkin) {
@@ -710,13 +726,16 @@ export class Sahne {
     /** Pelerin yükler (tam 64×32 vanilla paftası); null → pelerini kaldırır. */
     async pelerin(p: { url: string } | null): Promise<void> {
         this._bekleyenPelerin = p;
-        this.pelerinTemizle();
-        this._pelerinTuval = null;
-        if (!p?.url) return;
         // SIRA KORUMASI: arka arkaya iki yükleme gelirse (önce Mojang pelerini,
         // sonra özel kozmetik) geç biten istek ikinci bir pelerin mesh'i
         // kuruyordu → üst üste binen iki pelerin. Yalnız SON istek kurar.
+        // Jeton her çağrıda (null dahil) artar: `pelerin(null)` bekleyen ağ
+        // yüklemesini geçersiz kılar; eskiden geç biten istek pelerini geri
+        // takıyordu ("takılı pelerin" hatası).
         const jeton = ++this.pelerinJeton;
+        this.pelerinTemizle();
+        this._pelerinTuval = null;
+        if (!p?.url) return;
         try {
             const resim = await this.dokuResmi(p.url);
             if (jeton !== this.pelerinJeton) return;
@@ -732,6 +751,8 @@ export class Sahne {
      * yalnız `needsUpdate` işaretlenir (geometri yeniden inşa edilmez).
      */
     pelerinTuval(pafta: HTMLCanvasElement | null): void {
+        // Tuval beslemek de bekleyen ağ yüklemesini geçersiz kılar.
+        ++this.pelerinJeton;
         this._bekleyenPelerin = null;
         this._pelerinTuval = pafta;
         if (!pafta) {
@@ -750,9 +771,11 @@ export class Sahne {
     /** Elitrayı ağdan yükle (tam 64×32 vanilla paftası). */
     async kanat(p: { url: string } | null): Promise<void> {
         this._bekleyenKanat = null;
+        // Jeton her çağrıda (null dahil) artar: `kanat(null)` bekleyen ağ
+        // yüklemesini geçersiz kılar (geç biten istek kanadı geri takmasın).
+        const jeton = ++this.kanatJeton;
         this.kanatTemizle();
         if (!p?.url) return;
-        const jeton = ++this.kanatJeton;
         try {
             const resim = await this.dokuResmi(p.url);
             if (jeton !== this.kanatJeton) return;
@@ -764,6 +787,7 @@ export class Sahne {
 
     /** Kanatları (elitra paftası 64×32) tuvallerden besle; null → kanatları kaldırır. */
     kanatTuval(pafta: HTMLCanvasElement | null): void {
+        ++this.kanatJeton;
         this._bekleyenKanat = pafta;
         if (!pafta) {
             this.kanatTemizle();
@@ -1459,6 +1483,8 @@ export class Sahne {
         this.rafId = 0;
         if (this.boyutla) window.removeEventListener("resize", this.boyutla);
         this.boyutla = null;
+        this.boyutGozlemci?.disconnect();
+        this.boyutGozlemci = null;
         this.yorungeKapat();
         this.pelerinTemizle();
         this.kanatTemizle();

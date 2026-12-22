@@ -1,4 +1,4 @@
-import { el, fmtBytes, fmtDuration, fileSrc, icon, invoke, lamp, launch, listen, nav, navigate, openLoginModal, openModal, oyunAcikMi, state, toast } from "../main";
+import { el, fmtBytes, fmtDuration, fileSrc, icon, invoke, kopyaOynuyor, lamp, launch, listen, nav, navigate, openLoginModal, openModal, oyunAcikMi, state, toast } from "../main";
 import { packKartBaslat, packKartHata, packKartTamam } from "../pack-kur";
 import { paketSonrasiRamUyarisi, ramUyarisiHtml } from "../ram-uyari";
 import { bildirimEkle } from "../bildirim";
@@ -177,6 +177,10 @@ function renderGrid(root: HTMLElement): void {
           return;
         }
         if ((e.target as HTMLElement).closest(".card-stop")) {
+          // Durdur ANINDA yanıt versin: arayüz durumu hemen temizlenir, komut
+          // arka planda süreçleri kapatır (v0.10.53).
+          launch.activeId = null;
+          kopyaOynuyor.delete(inst.id);
           try { await invoke("cmd_kill_game"); } catch { /* zaten kapalıysa sorun değil */ }
           const { refreshState } = await import("../main");
           await refreshState(true);
@@ -414,6 +418,12 @@ function renderDetail(root: HTMLElement, id: string, ilkSekme?: TabId): void {
     (root.querySelector('.tab[data-tab="log"]') as HTMLElement | null)?.click();
   });
   root.querySelector("#detail-stop")?.addEventListener("click", async () => {
+    // Durdur ANINDA yanıt versin: arayüz durumu hemen temizlenir, komut
+    // arka planda süreçleri kapatır (v0.10.53).
+    launch.activeId = null;
+    kopyaOynuyor.delete(inst.id);
+    const btn = root.querySelector("#detail-stop") as HTMLButtonElement | null;
+    if (btn) { btn.disabled = true; btn.innerHTML = `${icon("stop")} Durduruluyor…`; }
     try { await invoke("cmd_kill_game"); } catch { /* zaten kapalıysa sorun değil */ }
     const { refreshState } = await import("../main");
     await refreshState(true);
@@ -454,11 +464,13 @@ const CONTENT_KINDS: Array<{ id: ContentKind; label: string; hint: string }> = [
 
 async function tabContent(content: HTMLElement, inst: any): Promise<void> {
   const kindMeta = () => CONTENT_KINDS.find((k) => k.id === contentKind)!;
-  content.innerHTML = `<div class="spinner" style="margin:40px auto"></div>`;
+  content.innerHTML = `<div class="log-hint" style="padding:24px 4px">İçerik yükleniyor…</div>`;
 
   const draw = async (): Promise<void> => {
     let files: any[] = [];
-    try { files = await invoke("cmd_list_content_files", { instanceId: inst.id, kind: contentKind }); } catch { /* klasör yok */ }
+    try {
+      files = (await zamanAsimi(invoke("cmd_list_content_files", { instanceId: inst.id, kind: contentKind }), 10000)) as any[] ?? [];
+    } catch { /* klasör yok */ }
     const meta = kindMeta();
     content.innerHTML = `
       <div class="mods-toolbar" style="flex-wrap:wrap">
@@ -585,12 +597,8 @@ async function tabContent(content: HTMLElement, inst: any): Promise<void> {
 
 // ---------- Modlar sekmesi ----------
 async function tabMods(content: HTMLElement, inst: any): Promise<void> {
-  content.innerHTML = `<div class="spinner" style="margin:40px auto"></div>`;
-  let mods: any[] = [];
-  try { mods = await invoke("cmd_list_mods", { instanceId: inst.id }); } catch { /* yok */ }
-  // Logolar ve güncellemeler Modrinth'ten gelir (ağ). Bunlar beklenirken liste
-  // ÇİZİLMEZSE sekme internet yavaşken sonsuza kadar spinner gibi görünüyordu:
-  // liste hemen çizilir, bu bilgiler geldikçe tazelenir ve her çağrı zaman aşımına bağlı.
+  // v0.10.53: dönen gösterge (spinner) YOK. Araç çubuğu + liste iskeleti anında
+  // çizilir; mod listesi gelince satırlar doldurulur.
   let icons: Record<string, string> = {};
   let updates: Record<string, any> = {};
   // ÖNEMLİ: filtre değişince SADECE liste yeniden çizilir; toolbar (arama kutusu)
@@ -601,8 +609,12 @@ async function tabMods(content: HTMLElement, inst: any): Promise<void> {
       <button class="btn primary" id="mod-add">${icon("plus")} Mod Ekle</button>
       <button class="btn upd-all" id="mod-upd-all" hidden>${icon("refresh")} Tümünü Güncelle</button>
     </div>
-    <div class="mod-list" id="mod-list"></div>
+    <div class="mod-list" id="mod-list"><div class="log-hint" style="padding:20px 4px">Modlar yükleniyor…</div></div>
   `;
+  let mods: any[] = [];
+  try {
+    mods = (await zamanAsimi(invoke("cmd_list_mods", { instanceId: inst.id }), 8000)) as any[] ?? [];
+  } catch { /* yok */ }
   const render = (filter: string) => {
     const list = mods.filter((m) => m.filename.toLowerCase().includes(filter.toLowerCase()));
     const listEl = content.querySelector("#mod-list") as HTMLElement;
@@ -753,13 +765,14 @@ function tumunuGuncelleBagla(updates: Record<string, any>, inst: any): void {
 
 // ---------- Java & Args sekmesi ----------
 async function tabJava(content: HTMLElement, inst: any): Promise<void> {
-  content.innerHTML = `<div class="spinner" style="margin:40px auto"></div>`;
-  const presets: any[] = await invoke("cmd_list_java_arg_presets");
+  content.innerHTML = `<div class="log-hint" style="padding:24px 4px">Java ayarları yükleniyor…</div>`;
+  const presets: any[] =
+    (await zamanAsimi(invoke("cmd_list_java_arg_presets"), 8000)) as any[] ?? [];
   // Bellek uyarısı: mod sayısı yerel klasörden okunur (hızlı). Okunamazsa
   // uyarı gösterilmez - sekme asla bozulmaz.
   let modSayisi = 0;
   try {
-    const modlar = (await invoke("cmd_list_mods", { instanceId: inst.id })) as any[] | undefined;
+    const modlar = (await zamanAsimi(invoke("cmd_list_mods", { instanceId: inst.id }), 5000)) as any[] | undefined;
     if (Array.isArray(modlar)) modSayisi = modlar.length;
   } catch { /* yok */ }
   const ozelAcik = inst.java_preset_id === "ozel";
@@ -1025,8 +1038,12 @@ async function tabLog(content: HTMLElement, inst: any): Promise<void> {
 
 // ---------- Analiz sekmesi ----------
 async function tabAnalytics(content: HTMLElement, inst: any): Promise<void> {
-  content.innerHTML = `<div class="spinner" style="margin:40px auto"></div>`;
-  const resp = await invoke("cmd_get_stats");
+  content.innerHTML = `<div class="log-hint" style="padding:24px 4px">İstatistikler yükleniyor…</div>`;
+  const resp: any = await zamanAsimi(invoke("cmd_get_stats"), 8000);
+  if (!resp?.snapshot) {
+    content.innerHTML = `<div class="card" style="text-align:center; padding:30px"><p>İstatistikler şu an yüklenemedi — sekmeyi yeniden açmayı dene.</p></div>`;
+    return;
+  }
   const s = resp.snapshot;
   const myMs = s.per_instance_ms[inst.id] || 0;
   const mySessions = s.sessions ? Math.round((myMs / s.total_playtime_ms) * s.sessions) : 0;

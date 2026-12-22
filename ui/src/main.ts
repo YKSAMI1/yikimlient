@@ -145,11 +145,26 @@ export function applyWorld(): void {
   }
   // Köşe: keskin | yumusak | hap — boşsa dünyanın kendi köşe dili geçerli
   const radius = String(ozel.radius || "");
-  if (radius === "keskin" || radius === "yumusak" || radius === "hap") {
+  const gecerliRadius = radius === "keskin" || radius === "yumusak" || radius === "hap";
+  if (gecerliRadius) {
     root.setAttribute("data-radius", radius);
   } else {
     root.removeAttribute("data-radius");
   }
+  // Açılış parlaması (v0.10.53): seçili dünya/renk/köşe ilk boyamadan ÖNCE
+  // uygulanabilsin diye index.html'deki satır içi betik bu önbelleği okur.
+  // state.config henüz gelmeden "Sahne" düzeni görünmesin.
+  try {
+    const gecerliAccent = accent && /^#[0-9a-fA-F]{3,8}$/.test(accent);
+    localStorage.setItem(
+      "yikim-tema-onbellek",
+      JSON.stringify({
+        world,
+        accent: gecerliAccent ? accent : "",
+        radius: gecerliRadius ? radius : "",
+      }),
+    );
+  } catch { /* depolama kapalıysa sorun değil */ }
   // Ambiens parçacıklar + özel imleç — dünyaya ve ayarlara bağlı
   applyFx();
   applyCursor();

@@ -57,6 +57,8 @@ interface KozmetikDurum {
   /** Özel kozmetik oyunda etkin mi? Kapalıysa vanilla pelerin/elitra görünür. */
   pelerin_aktif?: boolean;
   kanat_aktif?: boolean;
+  /** Özel tasarım izni (doğrulandı + YIKM etiketi). false → yalnız varsayılan. */
+  izinli?: boolean;
   /** Bu durumun ait olduğu hesap (localStorage anahtarını hesaba bağlar). */
   hesap_id?: string;
   hesap_anahtar?: string;
@@ -526,7 +528,10 @@ async function yukle(root: HTMLElement): Promise<void> {
   sonDurum = durum;
 
   // "Kapat" ile dosya boşaltıldıysa bile çizim yedekten geri gelir.
+  // İzin yokken (YIKM etiketi kalktı/doğrulanmadı) localStorage'daki özel
+  // tasarım yedeği GÖSTERİLMEZ: yalnız varsayılan YIKIM tasarımı kalır.
   const yedekOku = (tur: Tur): Piksel[] | null => {
+    if (durum.izinli === false) return null;
     try {
       const ham = localStorage.getItem(kozmAnahtar(tur, "yedek"));
       const d = ham ? (JSON.parse(ham) as Piksel[]) : null;
@@ -1907,6 +1912,16 @@ function fotografGorunum(root: HTMLElement, tur: Tur): void {
 
 /** Sayfa açılırken: kayıtlı dosya 64×32'den büyükse fotoğraf modu. */
 function fotografDurumlari(root: HTMLElement, durum: KozmetikDurum): void {
+  // İzin yoksa özel (HD) tasarım önizlenmez: gömülü varsayılan YIKIM
+  // tasarımı piksel atlası olarak gösterilir, fotoğraf modu kapalıdır.
+  if (durum.izinli === false) {
+    for (const tur of TURLER) {
+      fotografModu[tur] = false;
+      fotografYol[tur] = null;
+      fotografGorunum(root, tur);
+    }
+    return;
+  }
   const kontrol = (tur: Tur, yol: string | null | undefined, liste: string[] | null | undefined): void => {
     // 64×32 atlas okunabildiyse dosya piksel tasarımıdır → fotoğraf modu YOK.
     if (Array.isArray(liste) && liste.length === ATLAS_PIKSEL) {
@@ -2470,6 +2485,9 @@ async function disktekiTasarimiKoru(root: HTMLElement, tur: Tur): Promise<boolea
   } catch {
     return false;
   }
+  // İzin yokken önizleme yolu varsayılan tasarımdır: onu HD fotoğraf moduna
+  // sokmak editörü kalıcı fotoğraf modunda bırakırdı — dokunma.
+  if (durum.izinli === false) return false;
   const yol = tur === "pelerin" ? durum.pelerin_dosya : durum.kanat_dosya;
   if (!yol) return false;
   const liste = tur === "pelerin" ? durum.pelerin : durum.kanat;

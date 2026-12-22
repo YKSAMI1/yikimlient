@@ -4,6 +4,28 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>YIKIMLient</title>
+    <script>
+      // Açılış parlamasını önle (v0.10.53): seçili dünya (tema), vurgu rengi ve
+      // köşe dili kayıtlı önbellekten İLK BOYAMADAN ÖNCE uygulanır. main.ts
+      // applyWorld() her çağrıda bu önbelleği günceller.
+      (function () {
+        try {
+          var ham = localStorage.getItem("yikim-tema-onbellek");
+          if (!ham) return;
+          var t = JSON.parse(ham) || {};
+          var eski = { dark: "standart", neon: "pano", light: "pano", orange: "sahne", anons: "pano" };
+          var dunya = t.world === "custom" ? "pano" : (eski[t.world] || t.world);
+          if (dunya) document.documentElement.setAttribute("data-world", String(dunya));
+          if (t.accent && /^#[0-9a-fA-F]{3,8}$/.test(t.accent)) {
+            document.documentElement.setAttribute("data-world-custom", "1");
+            document.documentElement.style.setProperty("--custom-accent", t.accent);
+          }
+          if (t.radius === "keskin" || t.radius === "yumusak" || t.radius === "hap") {
+            document.documentElement.setAttribute("data-radius", t.radius);
+          }
+        } catch (e) { /* önbellek yoksa varsayılan */ }
+      })();
+    </script>
     <link rel="stylesheet" href="/src/theme.css" />
   </head>
   <body>

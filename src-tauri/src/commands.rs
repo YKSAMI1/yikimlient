@@ -657,6 +657,11 @@ pub fn cmd_kozmetik_oku() -> Result<serde_json::Value, String> {
         crate::kozmetik::bayttan_atlas(&png)
     };
     let hesap_dosya = |ad: &str| -> Option<String> {
+        // İzin yokken hesap deposundaki ÖZEL tasarımın yolu HİÇ verilmez:
+        // webview önizleme için `asset://` ile okumasın (HD fotoğraf sızıntısı).
+        if !izinli {
+            return None;
+        }
         let key = anahtar.as_deref()?;
         let p = crate::guvenlik::hesap_kozmetik_dir(key).join(ad);
         p.is_file().then(|| p.to_string_lossy().to_string())
@@ -669,6 +674,18 @@ pub fn cmd_kozmetik_oku() -> Result<serde_json::Value, String> {
     // onceki hesabin tasimasi olabilir, geri dusmek sizintiya yol acar.
     // Hesap yoksa (tek kullanicili eski kurulum) eski davranis korunur.
     let eski_hesap = anahtar.is_none();
+    // Önizleme dosyası: izinli hesabın kendi tasarımı → eski tek kullanıcılı
+    // kurulumun ana kopyası → her durumda gömülü varsayılan YIKIM tasarımı.
+    // Böylece izin kalkınca önizlemeler boş kalmaz ve özel tasarım sızmaz.
+    let onizleme_dosya = |ad: &str, ana: &std::path::Path| -> Option<String> {
+        if let Some(p) = hesap_dosya(ad) {
+            return Some(p);
+        }
+        if eski_hesap && ana.is_file() {
+            return Some(ana.to_string_lossy().to_string());
+        }
+        crate::kozmetik::varsayilan_onizleme_yolu(ad)
+    };
     let pelerin = hesap_atlas("pelerin.png")
         .or_else(|| if eski_hesap { crate::kozmetik::yerel_pelerin() } else { None });
     let kanat = hesap_atlas("elytra.png")
@@ -678,10 +695,11 @@ pub fn cmd_kozmetik_oku() -> Result<serde_json::Value, String> {
         "kanat": kanat,
         "pelerin_varsayilan": crate::kozmetik::varsayilan_atlas(false),
         "kanat_varsayilan": crate::kozmetik::varsayilan_atlas(true),
-        "pelerin_dosya": hesap_dosya("pelerin.png").or_else(|| (eski_hesap && pelerin_yol.is_file()).then(|| pelerin_yol.to_string_lossy().to_string())),
-        "kanat_dosya": hesap_dosya("elytra.png").or_else(|| (eski_hesap && kanat_yol.is_file()).then(|| kanat_yol.to_string_lossy().to_string())),
+        "pelerin_dosya": onizleme_dosya("pelerin.png", &pelerin_yol),
+        "kanat_dosya": onizleme_dosya("elytra.png", &kanat_yol),
         "pelerin_aktif": hesap_aktif("pelerin.png").unwrap_or_else(|| crate::kozmetik::aktif("pelerin.png")),
         "kanat_aktif": hesap_aktif("elytra.png").unwrap_or_else(|| crate::kozmetik::aktif("elytra.png")),
+        "izinli": izinli,
         "hesap_id": hesap_id,
         "hesap_anahtar": hesap_anahtar,
     }))
@@ -870,10 +888,58 @@ pub async fn cmd_kozmetik_aktif(
 /// Kayıtlı pelerin/elitralar + hangisinin giyili olduğu.
 #[tauri::command]
 pub fn cmd_kozm_katalog() -> Result<serde_json::Value, String> {
-    let katalog_anahtari = selected_account()
-        .map(|a| crate::skins::hesap_anahtari(&a))
-        .unwrap_or_default();
     crate::kozmetik_katalog::ilk_aktar();
+    let hesap = selected_account().ok();
+    let katalog_anahtari = hesap
+        .as_ref()
+        .map(crate::skins::hesap_anahtari)
+        .unwrap_or_default();
+    let yetki = hesap.as_ref().map(|a| {
+        let tur = if a.kind == "microsoft" { "microsoft" } else { "cracked" };
+        let yetki = crate::hesap_yetki::hesap_anahtari(&a.name, tur, &a.uuid);
+        (crate::kozmetik::ozel_izinli(&yetki), yetki)
+    });
+    if let Some((false, yetki)) = yetki {
+        // İzin yok (YIKM etiketi kalktı / doğrulanmadı): katalogda YALNIZ
+        // varsayılan YIKIM pelerini/elitrası görünür ve seçili olan odur
+        // (kapalı değilse). Özel kayıtların yolu/adedi arayüze sızmaz.
+        let kayitlar = vec![
+            serde_json::json!({
+                "id": "varsayilan",
+                "ad": "YIKIM Varsayılan",
+                "tur": crate::kozmetik_katalog::PELERIN,
+                "hd": false,
+                "genislik": 64,
+                "yukseklik": 32,
+                "tarih": 0,
+                "dosya": crate::kozmetik::varsayilan_onizleme_yolu("pelerin.png").unwrap_or_default(),
+            }),
+            serde_json::json!({
+                "id": "varsayilan",
+                "ad": "YIKIM Varsayılan",
+                "tur": crate::kozmetik_katalog::KANAT,
+                "hd": false,
+                "genislik": 64,
+                "yukseklik": 32,
+                "tarih": 0,
+                "dosya": crate::kozmetik::varsayilan_onizleme_yolu("elytra.png").unwrap_or_default(),
+            }),
+        ];
+        let aktif_durum = |dosya: &str| -> serde_json::Value {
+            if crate::guvenlik::hesap_kozmetik_kapali(&yetki, dosya) {
+                serde_json::Value::Null
+            } else {
+                serde_json::json!("varsayilan")
+            }
+        };
+        return Ok(serde_json::json!({
+            "kayitlar": kayitlar,
+            "aktif": {
+                "pelerin": aktif_durum("pelerin.png"),
+                "kanat": aktif_durum("elytra.png"),
+            },
+        }));
+    }
     Ok(serde_json::json!({
         "kayitlar": crate::kozmetik_katalog::liste_anahtar(&katalog_anahtari),
         "aktif": crate::kozmetik_katalog::aktifler_anahtar(&katalog_anahtari),
@@ -906,8 +972,11 @@ pub async fn cmd_kozm_sec(tur: String, id: Option<String>) -> Result<serde_json:
     let mut kucuk = String::new();
     match secili {
         Some(kid) => {
-            // Baska bir kaydı GİYMEK çizme kapısı: launcher girişi.
-            if !crate::hesap_yetki::cizim_izinli(&crate::hesap_yetki::yerel_yetki(&hesap_anahtari)) {
+            // Varsayılan YIKIM tasarımı doğrulanmış her hesaba açıktır; katalogdaki
+            // BAŞKA bir kaydı giymek ise çizme kapısı ister (launcher girişi + YIKM).
+            if kid != "varsayilan"
+                && !crate::hesap_yetki::cizim_izinli(&crate::hesap_yetki::yerel_yetki(&hesap_anahtari))
+            {
                 return Err(
                     "rol_yok: katalogdan baska bir kozmetik giymek icin launcher'da giris yap"
                         .into(),
@@ -1757,6 +1826,13 @@ async fn install_standard_mods_inner(
     let total = mods.len() as u32;
     let mods_dir = inst.mods_dir();
     let _ = std::fs::create_dir_all(&mods_dir);
+    if total > 0 {
+        core::kurulum_log(
+            handle,
+            &inst.id,
+            format!("Yeni sürümlü modlar indiriliyor ({total} mod)"),
+        );
+    }
     for (i, m) in mods.iter().enumerate() {
         let _ = handle.emit(
             "standard-mods-progress",
@@ -1862,6 +1938,11 @@ pub async fn complete_standard_mods(handle: &AppHandle, inst: &Instance) -> u32 
             continue; // kurulu — kullanıcı tercihi bozulmaz
         }
         core::yikim_log(format!("paket eksik: {} (slug={}, anahtar={})", m.name, m.slug, slug_norm));
+        core::kurulum_log(
+            handle,
+            &inst.id,
+            format!("Yeni sürümlü modlar indiriliyor: {}", m.name),
+        );
         match repos::install_mod_into(handle, "modrinth", &m.id, None, inst, &mods_dir).await {
             Ok(file) => {
                 if !m.enabled_by_default {
@@ -2142,12 +2223,18 @@ pub async fn cmd_check_mod_updates(instance_id: String) -> Result<Vec<repos::Mod
 /// Tek tıkla güncelleme: yeni sürümü indirir, eski jar'ı siler.
 #[tauri::command]
 pub async fn cmd_update_mod(
+    handle: AppHandle,
     instance_id: String,
     filename: String,
     url: String,
     yeni_ad: String,
 ) -> Result<String, String> {
     let inst = Instance::load(&instance_id).ok_or("kurulum yok")?;
+    core::kurulum_log(
+        &handle,
+        &inst.id,
+        format!("Yeni sürümlü modlar indiriliyor: {filename}"),
+    );
     repos::mod_guncelle(&inst, &filename, &url, &yeni_ad).await
 }
 
@@ -2164,6 +2251,11 @@ pub async fn cmd_update_all_mods(handle: AppHandle, instance_id: String) -> Resu
     }
 
     let toplam = liste.len();
+    core::kurulum_log(
+        &handle,
+        &inst.id,
+        format!("Yeni sürümlü modlar indiriliyor ({toplam} mod)"),
+    );
     let mut basarili = 0usize;
     let mut hatalar: Vec<serde_json::Value> = Vec::new();
     // Aynı hedef dosya adına giden birden fazla eski jar olabilir (ör. mods

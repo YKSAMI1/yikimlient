@@ -189,12 +189,19 @@ pub fn katalog_yaz_hesap(inst: &Instance, acc: &crate::auth::Account) {
 /// küçük dosyayı yazar; kurulumdaki `kozmetik-katalog.txt`, `pelerin.png` /
 /// `elytra.png` ve `degisim.json` olmadan oyun açıkken değişiklik görünmez.
 pub fn katalog_yenile(acc: &crate::auth::Account) {
-    let anahtar = crate::skins::hesap_anahtari(acc);
-    let yetki = yetki_anahtari(acc);
+    katalog_yenile_anahtar(&crate::skins::hesap_anahtari(acc), &yetki_anahtari(acc));
+}
+
+/// VERİLEN katalog + yetki anahtarı için kataloğu tüm kurulumlara yeniden yaz
+/// ve moda değişim işareti bırak.
+///
+/// Yetki değişince (YIKM etiketi kalktı/geri geldi) `Account` nesnesi olmadan
+/// çağrılabilir: rol yoklaması hesabın `ms:<uuid>` yetki anahtarını bilir.
+pub fn katalog_yenile_anahtar(anahtar: &str, yetki: &str) {
     for inst in crate::instances::list() {
-        katalog_yaz_anahtar(&inst, &anahtar, &yetki);
+        katalog_yaz_anahtar(&inst, anahtar, yetki);
     }
-    crate::guvenlik::degisim_isareti_yaz("kozmetik", &anahtar);
+    crate::guvenlik::degisim_isareti_yaz("kozmetik", anahtar);
 }
 
 /// Katalog + kopyaları VERİLEN anahtar (hesap) için yaz. Anahtar boşsa
@@ -214,6 +221,11 @@ fn katalog_yaz_anahtar(inst: &Instance, anahtar: &str, yetki_anahtar: &str) {
     // dosyalar silinir (eski hesabın pelerin/kanat kopyaları kurulumda
     // kalmasın — mod yalnız listelenenleri açar, ama dosyada kalmak sızıntı).
     let mut kullanilan: Vec<String> = Vec::new();
+    // İzin kapısı: YIKM etiketi/doğrulama yoksa özel kozmetik kayıtları
+    // kataloğa ve kurulum kopyalarına HİÇ yazılmaz; mod yalnız varsayılan
+    // YIKIM pelerini/elitrasını görür (etiket geri gelince otomatik döner).
+    let izinli = !yetki_anahtar.is_empty()
+        && crate::kozmetik::ozel_izinli(yetki_anahtar);
 
     // --- deriler (skins kitaplığı) ---
     let mut deri_idler: Vec<String> = Vec::new();
@@ -235,33 +247,35 @@ fn katalog_yaz_anahtar(inst: &Instance, anahtar: &str, yetki_anahtar: &str) {
     }
 
     // --- pelerin / kanat (kozmetik kataloğu) ---
-    for kayit in crate::kozmetik_katalog::liste_anahtar(anahtar) {
-        // Katalog kaydı YALNIZCA o turun kendi klasorune listelenir.
-        let tur = kayit.tur.as_str();
-        let (harf, klasor) = match tur {
-            crate::kozmetik_katalog::PELERIN => ('P', "pelerin"),
-            crate::kozmetik_katalog::KANAT => ('K', "kanat"),
-            _ => continue,
-        };
-        let Some(png) = crate::kozmetik_katalog::icerik(tur, &kayit.id) else { continue };
-        let goreli = format!("kozmetik/{klasor}/{}.png", kayit.id);
-        let hedef = dir.join(&goreli);
-        let yaz = !ayni_dosya_icerigi(&hedef, &png);
-        if yaz {
-            if let Some(parent) = hedef.parent() {
-                let _ = std::fs::create_dir_all(parent);
+    if izinli {
+        for kayit in crate::kozmetik_katalog::liste_anahtar(anahtar) {
+            // Katalog kaydı YALNIZCA o turun kendi klasorune listelenir.
+            let tur = kayit.tur.as_str();
+            let (harf, klasor) = match tur {
+                crate::kozmetik_katalog::PELERIN => ('P', "pelerin"),
+                crate::kozmetik_katalog::KANAT => ('K', "kanat"),
+                _ => continue,
+            };
+            let Some(png) = crate::kozmetik_katalog::icerik(tur, &kayit.id) else { continue };
+            let goreli = format!("kozmetik/{klasor}/{}.png", kayit.id);
+            let hedef = dir.join(&goreli);
+            let yaz = !ayni_dosya_icerigi(&hedef, &png);
+            if yaz {
+                if let Some(parent) = hedef.parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+                let _ = std::fs::write(&hedef, &png);
             }
-            let _ = std::fs::write(&hedef, &png);
+            kullanilan.push(goreli.clone());
+            out.push_str(&format!(
+                "{}\t{}\t{}\t{}\t{}\n",
+                harf,
+                satir_temiz(&kayit.id),
+                satir_temiz(&kayit.ad),
+                if kayit.hd { 1 } else { 0 },
+                goreli
+            ));
         }
-        kullanilan.push(goreli.clone());
-        out.push_str(&format!(
-            "{}\t{}\t{}\t{}\t{}\n",
-            harf,
-            satir_temiz(&kayit.id),
-            satir_temiz(&kayit.ad),
-            if kayit.hd { 1 } else { 0 },
-            goreli
-        ));
     }
 
     // --- gömülü varsayılan YIKIM pelerini/elitrası (gardıropta kart) ---
@@ -325,10 +339,32 @@ fn katalog_yaz_anahtar(inst: &Instance, anahtar: &str, yetki_anahtar: &str) {
     if !deri_idler.iter().any(|id| *id == deri) {
         deri.clear();
     }
-    let pelerin = crate::kozmetik_katalog::aktif_id_anahtar(crate::kozmetik_katalog::PELERIN, anahtar)
-        .unwrap_or_default();
-    let kanat = crate::kozmetik_katalog::aktif_id_anahtar(crate::kozmetik_katalog::KANAT, anahtar)
-        .unwrap_or_default();
+    let (pelerin, kanat) = if izinli {
+        (
+            crate::kozmetik_katalog::aktif_id_anahtar(
+                crate::kozmetik_katalog::PELERIN,
+                anahtar,
+            )
+            .unwrap_or_default(),
+            crate::kozmetik_katalog::aktif_id_anahtar(crate::kozmetik_katalog::KANAT, anahtar)
+                .unwrap_or_default(),
+        )
+    } else {
+        // İzin yokken seçili YIKIM kozmetiği varsayılan tasarımdır; hesap
+        // kapatmışsa boş kalır (vanilla görünüm).
+        (
+            if pelerin_kapali {
+                String::new()
+            } else {
+                "varsayilan".to_string()
+            },
+            if kanat_kapali {
+                String::new()
+            } else {
+                "varsayilan".to_string()
+            },
+        )
+    };
     out.push_str(&format!("A\t{deri}\t{pelerin}\t{kanat}\n"));
     if !mojang_liste.is_empty() {
         out.push_str(&format!("MA\t{mojang}\n"));

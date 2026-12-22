@@ -98,6 +98,14 @@ export function renderSkins(root: HTMLElement): void {
       if (!r || !r.isConnected) return;
       renderSkins(r);
     });
+    // YIKM etiketi kalktı/geri geldi: katalog ve önizleme ANINDA varsayılan
+    // YIKIM pelerini/elitrasına (etiket geldiyse özel tasarıma) döner;
+    // pencereyi aç/kapa yapmaya gerek kalmaz.
+    window.addEventListener("yikim:yetki", () => {
+      const r = canliKok;
+      if (!r || !r.isConnected) return;
+      void kozYukle(r).then(() => sahneKozmetik(false));
+    });
   }
   void hubYukle(root, acc.id, true);
 }

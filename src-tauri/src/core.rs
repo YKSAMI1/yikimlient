@@ -41,6 +41,32 @@ pub fn yikim_log(msg: String) {
     }
 }
 
+/// Kurulumun canlı loguna + global loga yaz ve arayüze `game-log` olarak
+/// yayınla (Log sekmesi + başlatma modalı).
+///
+/// Oyun dışı adımlarda (mod paketi indirme, mod güncelleme) kullanıcı ne
+/// olduğunu Log sekmesinde görebilsin diye kullanılır (v0.10.53).
+pub fn kurulum_log(handle: &tauri::AppHandle, instance_id: &str, msg: impl Into<String>) {
+    use tauri::Emitter;
+    let msg = msg.into();
+    let satir = format!("[YIKIM] {msg}");
+    yikim_log(format!("[{instance_id}] {msg}"));
+    if let Some(inst) = crate::instances::Instance::load(instance_id) {
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(inst.dir().join("yikimlient-latest.log"))
+        {
+            use std::io::Write;
+            let _ = writeln!(f, "{satir}");
+        }
+    }
+    let _ = handle.emit(
+        "game-log",
+        serde_json::json!({ "instance_id": instance_id, "line": satir }),
+    );
+}
+
 #[inline]
 pub fn msleep(ms: u64) {
     std::thread::sleep(std::time::Duration::from_millis(ms));
