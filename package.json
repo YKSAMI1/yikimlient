@@ -1,7 +1,7 @@
 {
   "name": "yikimlient",
   "private": true,
-  "version": "0.10.51",
+  "version": "0.10.52",
   "description": "YIKIMLient — ultra hafif, hızlı ve modern Minecraft launcher",
   "type": "module",
   "scripts": {
