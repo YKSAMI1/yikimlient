@@ -10,7 +10,7 @@
 // Aynı anda YALNIZ seçili kozmetik gösterilir (üst üste binmez).
 // "3D Çiz" ile doğrudan modelin her yüzüne boyanır; "2D'ye geç" ile dönülür.
 
-import { currentAccount, fileSrc, icon, invoke, navigate, toast } from "../main";
+import { currentAccount, fileSrc, icon, invoke, navigate, openExternal, toast } from "../main";
 import {
   guvenlikOzetYukle,
   guvenlikYetkiTazele,
@@ -42,6 +42,9 @@ import {
 type Tur = "pelerin" | "kanat";
 
 const TURLER: Tur[] = ["pelerin", "kanat"];
+
+/** YIKIM Discord sunucusu davet bağlantısı (YIKM etiketi/rolü bu sunucudan gelir). */
+const DISCORD_DAVET_URL = "https://discord.gg/3zTCpMzeNq";
 
 interface KozmetikDurum {
   pelerin: string[] | null;
@@ -253,16 +256,25 @@ function kozmetikKisitliCiz(root: HTMLElement, erisimOverride?: Erisim): void {
   } else {
     kutu.innerHTML = `<span aria-hidden="true">🔒</span>
       <div><b>Kozmetiklerin hesabına bağlıdır</b>
-      <small>Launcher'da giriş yaptığın hesap doğruludur; hesabının çizme izni açıkken kendi pelerin ve
-         elitranı çizebilir, fotoğraf (HD) ve maske yükleyebilirsin.
-         <br><b>İzin kapanırsa</b> → çizme iznin anında kapanır ve görünümün varsayılan YIKIM pelerini/elitrasına
-         döner. Tasarımın silinmez, senin bilgisayarında durur (başkası da göremez).
-         <br><b>İzin geri gelince</b> → aynı tasarım otomatik geri döner; bir şey yapman gerekmez.</small></div>
-      <button class="btn ghost sm" id="kz-kisitli-eski">Doğrula</button>`;
+      <small>Launcher'da giriş yaptığın hesap doğruludur. Kendi pelerin ve elitranı çizebilmen için
+         <b>YIKIM Discord sunucusunun etiketini (YIKM)</b> isminde taşıman gerekir.
+         <br><b>Etiketi kaldırırsan</b> → çizme iznin anında kapanır; görünümün hem launcher'da hem oyunda
+         varsayılan YIKIM pelerini/elitrasına döner. Tasarımın silinmez, hesap deponda korunur (başkası göremez).
+         <br><b>Etiketi yeniden takarsan</b> → aynı tasarım hem launcher'da hem oyunda otomatik geri gelir;
+         bir şey yapman gerekmez.
+         <br>Sunucuya katıl: <a href="${DISCORD_DAVET_URL}" data-discord-davet>${DISCORD_DAVET_URL.replace(/^https?:\/\//, "")}</a></small></div>
+      <button class="btn primary sm" id="kz-discord-davet-btn" type="button">Discord sunucusuna katıl</button>`;
   }
   bas.after(kutu);
   root.querySelector<HTMLButtonElement>("#kz-kisitli-eski")?.addEventListener("click", () => {
     navigate("settings");
+  });
+  kutu.querySelector<HTMLButtonElement>("#kz-discord-davet-btn")?.addEventListener("click", () => {
+    openExternal(DISCORD_DAVET_URL).catch(() => toast("Bağlantı açılamadı", "err"));
+  });
+  kutu.querySelector<HTMLAnchorElement>("[data-discord-davet]")?.addEventListener("click", (e) => {
+    e.preventDefault();
+    openExternal(DISCORD_DAVET_URL).catch(() => toast("Bağlantı açılamadı", "err"));
   });
 }
 
@@ -343,9 +355,10 @@ function iskelet(): string {
         <div class="kz-sekme-sag" id="kz-sekme-ipucu">Atlasta ya da 3D modelin üstünde çiz</div>
       </div>
 
-      <p class="kz-rol-ipucu" id="kz-rol-ipucu">Çizme izni hesabına bağlıdır: launcher'da giriş yaptığın
-         hesap doğruludur. İzin kapanırsa tasarımın bilgisayarında kalır ve görünümün
-         varsayılan YIKIM pelerinine döner. İzin geri gelince aynı tasarım otomatik geri gelir.</p>
+      <p class="kz-rol-ipucu" id="kz-rol-ipucu">Çizme izni hesabına ve YIKIM Discord etiketine bağlıdır: launcher'da giriş yaptığın
+         hesap doğruludur ve isminde <b>YIKM</b> etiketi vardır. Etiketi kaldırırsan izin anında kapanır; tasarımın
+         hesap deponda korunur, görünümün varsayılan YIKIM pelerini/elitrasına döner. Etiketi yeniden takınca aynı
+         tasarım hem launcher'da hem oyunda otomatik geri gelir.</p>
 
       <div class="kz-yerlesim">
         <aside class="kz-oniz3d" id="kz-oniz3d">
