@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>YIKIMLient — Ultra hafif Minecraft launcher</title>
-  <meta name="description" content="YIKIMLient: Tauri 2 + Rust ile yapılmış ultra hafif Minecraft launcher. 1.21.x ve 26.x sürümleri, Fabric mod paketleri, hesaplar arası kozmetikler, Discord destekli topluluk ve GitHub'dan otomatik güncellenen modlar. Ücretsiz, reklamsız, açık kaynak." />
+  <meta name="description" content="YIKIMLient: Tauri 2 + Rust ile yapılmış ultra hafif Minecraft launcher. Fabric mod paketleri, hesaplar arası kozmetikler, Discord destekli topluluk ve GitHub'dan otomatik güncellenen modlar. Ücretsiz, reklamsız, açık kaynak." />
   <meta name="theme-color" content="#070709" />
   <meta property="og:title" content="YIKIMLient — Ultra hafif Minecraft launcher" />
   <meta property="og:description" content="Yüksek FPS, mod paketleri, hesap bazlı kozmetikler. Ücretsiz ve reklamsız." />
@@ -55,7 +55,7 @@
         </h1>
         <p class="hero-sub reveal">
           Electron şişkinliği yok. YIKIMLient, birkaç saniyede açılır, düşük RAM kullanır
-          ve 1.21.x ile 26.x sürümlerini tek pencereden yönetir. Modları launcher'ın içinde
+          ve tüm Minecraft kurulumlarını tek pencereden yönetir. Modları launcher'ın içinde
           taşımaz — her açılışta GitHub'dan sürümüne uygun en güncel modları otomatik indirir.
         </p>
 
@@ -75,27 +75,26 @@
             <div class="dl-info">
               <div class="dl-kicker" id="dl-kicker">İşletim sistemin algılanıyor…</div>
               <div class="dl-version" id="dl-version">En son sürüm aranıyor…</div>
-              <div class="dl-meta" id="dl-meta">GitHub Releases kontrol ediliyor</div>
+              <div class="dl-meta" id="dl-meta">Sürüm bilgisi alınıyor…</div>
             </div>
             <div class="dl-actions">
-              <a class="btn btn-primary" id="dl-main" href="https://github.com/YKSAMI1/yikimlient/releases/latest" target="_blank" rel="noopener">
+              <a class="btn btn-primary" id="dl-main" href="#indir">
                 <span class="btn-icon">↓</span>
-                <span id="dl-main-label">GitHub'dan İndir</span>
+                <span id="dl-main-label">İndir</span>
               </a>
-              <a class="btn btn-ghost" id="dl-alt" href="https://github.com/YKSAMI1/yikimlient/releases/latest" target="_blank" rel="noopener" hidden>alternatif indir</a>
+              <a class="btn btn-ghost" id="dl-alt" href="#indir" hidden>alternatif indir</a>
             </div>
           </div>
           <div class="dl-foot">
-            <span id="dl-note">İndirme, GitHub Releases üzerinden doğrudan tarayıcına gelir.</span>
-            <a href="https://github.com/YKSAMI1/yikimlient/releases" target="_blank" rel="noopener">Tüm sürümler ↗</a>
+            <span id="dl-note">Tıklayınca en son sürüm dosyası doğrudan indirilir.</span>
           </div>
         </div>
 
         <div class="hero-stats reveal">
-          <div class="stat"><strong data-count="17">17</strong><span>desteklenen Minecraft sürümü</span></div>
-          <div class="stat"><strong data-count="9">9</strong><span>sürüm ailesi (1.21.x &amp; 26.x)</span></div>
           <div class="stat"><strong data-count="0">0</strong><span>reklam, takip yok</span></div>
           <div class="stat"><strong>Tauri 2</strong><span>Rust çekirdeği</span></div>
+          <div class="stat"><strong>GPL-3.0</strong><span>açık kaynak</span></div>
+          <div class="stat"><strong>Win + Linux</strong><span>tek launcher</span></div>
         </div>
       </div>
       <div class="scroll-hint" aria-hidden="true"><span></span>kaydır</div>
@@ -104,11 +103,11 @@
     <!-- MARQUEE -->
     <div class="marquee" aria-hidden="true">
       <div class="marquee-track">
-        <span>1.21 → 26.3</span><i>✦</i><span>Fabric mod paketleri</span><i>✦</i>
+        <span>Fabric mod paketleri</span><i>✦</i>
         <span>Çevrimiçi mod havuzu</span><i>✦</i><span>Hesap bazlı kozmetikler</span><i>✦</i>
         <span>Offline + Microsoft hesap</span><i>✦</i><span>Linux .deb / AppImage</span><i>✦</i>
         <span>Discord doğrulama</span><i>✦</i>
-        <span>1.21 → 26.3</span><i>✦</i><span>Fabric mod paketleri</span><i>✦</i>
+        <span>Fabric mod paketleri</span><i>✦</i>
         <span>Çevrimiçi mod havuzu</span><i>✦</i><span>Hesap bazlı kozmetikler</span><i>✦</i>
         <span>Offline + Microsoft hesap</span><i>✦</i><span>Linux .deb / AppImage</span><i>✦</i>
         <span>Discord doğrulama</span><i>✦</i>
@@ -139,9 +138,9 @@
         </article>
         <article class="feature reveal">
           <div class="f-icon">🎮</div>
-          <h3>1.21.x &amp; 26.x</h3>
-          <p>1.21'den 1.21.11'e ve 26.1'den 26.3'e kadar geniş sürüm desteği. Fabric mod
-            paketleri, otomatik loader kurulumu ve sürüme özel uyum adaptörleri.</p>
+          <h3>Fabric mod paketleri</h3>
+          <p>Oynadığın sürüme uygun Fabric kurulumu otomatik hazırlanır. Mod paketleri, otomatik
+            loader kurulumu ve sürüme özel uyum adaptörleri tek tıkla uygulanır.</p>
         </article>
         <article class="feature reveal">
           <div class="f-icon">✨</div>
@@ -245,8 +244,9 @@
         </details>
         <details class="reveal">
           <summary>Linux'ta çalışır mı?</summary>
-          <p>Evet. GitHub Actions üzerinde her sürüm için <code>.deb</code> ve <code>.AppImage</code>
-            paketleri derlenir. Yükleme sayfası işletim sistemini algılayıp doğru dosyayı önerir.</p>
+          <p>Evet. Linux için <code>.AppImage</code> ve <code>.deb</code> paketleri yayınlanır.
+            İndirme kartı işletim sistemini algılar; Windows'ta kurulum .exe dosyası, Linux'ta
+            seçtiğin paket tıklayınca doğrudan indirilir.</p>
         </details>
         <details class="reveal">
           <summary>Modlar nereden geliyor?</summary>
@@ -276,7 +276,6 @@
       <p>Topluluk tarafından geliştirilen açık kaynak Minecraft launcher.</p>
       <div class="footer-links">
         <a href="https://github.com/YKSAMI1/yikimlient" target="_blank" rel="noopener">GitHub</a>
-        <a href="https://github.com/YKSAMI1/yikimlient/releases" target="_blank" rel="noopener">Releases</a>
         <a href="https://github.com/YKSAMI1/yikimlient/blob/main/LICENSE" target="_blank" rel="noopener">GPL-3.0</a>
       </div>
     </div>

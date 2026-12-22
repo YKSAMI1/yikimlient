@@ -2,8 +2,8 @@
   "use strict";
 
   const REPO = "YKSAMI1/yikimlient";
-  const RELEASES_URL = `https://github.com/${REPO}/releases`;
   const LATEST_API = `https://api.github.com/repos/${REPO}/releases/latest`;
+  const LATEST_JSON = `https://github.com/${REPO}/releases/latest/download/latest.json`;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   document.documentElement.classList.add("js");
@@ -25,8 +25,8 @@
   const durum = {
     os: algilanan.os,
     bilinen: algilanan.bilinen,
-    release: null,
-    assetler: { windows: null, linuxAppImage: null, linuxDeb: null },
+    surum: "",
+    indirmeler: { windows: null, linuxAppImage: null, linuxDeb: null },
   };
 
   // ---------------------------------------------------------------------------
@@ -73,92 +73,160 @@
     });
   }
 
-  function fallbackGoster() {
+  function dosyaUrl(ad) {
+    return `https://github.com/${REPO}/releases/download/v${durum.surum}/${ad}`;
+  }
+
+  function hataGoster() {
     el.kicker.textContent = durum.os === "linux" ? "Linux için indir" : "Windows için indir";
-    el.version.textContent = "En son sürümü GitHub'dan indir";
-    el.meta.textContent = "Sürüm bilgisi şu an alınamadı — Releases sayfası açılır.";
-    el.main.href = RELEASES_URL + "/latest";
-    el.mainLabel.textContent = "GitHub Releases'a git";
+    el.version.textContent = "İndirme bilgisi alınamadı";
+    el.meta.textContent = "Sürüm bilgisi şu an alınamadı.";
+    el.main.removeAttribute("href");
+    el.main.removeAttribute("target");
+    el.main.removeAttribute("rel");
+    el.main.setAttribute("aria-disabled", "true");
+    el.main.style.pointerEvents = "none";
+    el.main.style.opacity = "0.55";
+    el.mainLabel.textContent = "Bağlantı hazır değil";
     el.alt.hidden = true;
+    el.note.textContent = "Sayfayı yenileyip tekrar dene.";
   }
 
   function kartiGuncelle() {
     tabGuncelle();
-    if (!durum.release) {
-      fallbackGoster();
+    const surum = durum.surum;
+    const win = durum.indirmeler.windows;
+    const app = durum.indirmeler.linuxAppImage;
+    const deb = durum.indirmeler.linuxDeb;
+    if (!surum || (!win && !app && !deb)) {
+      hataGoster();
       return;
     }
-    const r = durum.release;
-    const surum = (r.tag_name || "").replace(/^v/, "");
-    const win = durum.assetler.windows;
-    const app = durum.assetler.linuxAppImage;
-    const deb = durum.assetler.linuxDeb;
+    el.main.removeAttribute("aria-disabled");
+    el.main.style.pointerEvents = "";
+    el.main.style.opacity = "";
+
+    const altHazirla = (hedef, metin) => {
+      if (!hedef) {
+        el.alt.hidden = true;
+        return;
+      }
+      el.alt.hidden = false;
+      el.alt.href = hedef.url;
+      el.alt.removeAttribute("target");
+      el.alt.removeAttribute("rel");
+      el.alt.textContent = metin;
+    };
 
     if (durum.os === "windows") {
-      el.kicker.textContent = algilanan.bilinen
-        ? "Windows algılandı"
-        : "Windows sürümü";
-      el.version.textContent = surum ? `YIKIMLient v${surum}` : r.name || "YIKIMLient";
+      el.kicker.textContent = algilanan.bilinen ? "Windows algılandı" : "Windows sürümü";
+      el.version.textContent = `YIKIMLient v${surum}`;
       if (win) {
-        el.main.href = win.browser_download_url;
-        el.mainLabel.textContent = "Windows için indir";
-        el.meta.textContent = `${win.name} · ${boyutYaz(win.size)}`;
+        el.main.href = win.url;
+        el.main.removeAttribute("target");
+        el.main.removeAttribute("rel");
+        el.mainLabel.textContent = "Windows kurulumunu indir";
+        el.meta.textContent = win.ad + (win.boyut ? ` · ${boyutYaz(win.boyut)}` : "");
         el.alt.hidden = true;
-        el.note.textContent = "Kurulum .exe dosyası doğrudan GitHub Releases'ten iner.";
+        el.note.textContent = "Kurulum .exe dosyası tıklayınca doğrudan iner.";
       } else {
-        fallbackGoster();
+        hataGoster();
       }
-    } else {
-      el.kicker.textContent = algilanan.bilinen
-        ? "Linux algılandı"
-        : "Linux sürümü";
-      el.version.textContent = surum ? `YIKIMLient v${surum}` : r.name || "YIKIMLient";
-      if (app) {
-        el.main.href = app.browser_download_url;
-        el.mainLabel.textContent = "Linux (.AppImage) indir";
-        el.meta.textContent = `${app.name} · ${boyutYaz(app.size)}`;
-        if (deb) {
-          el.alt.hidden = false;
-          el.alt.href = deb.browser_download_url;
-          el.alt.textContent = `veya .deb indir (${boyutYaz(deb.size) || "Debian/Ubuntu"})`;
-        } else {
-          el.alt.hidden = true;
-        }
-        el.note.textContent = "AppImage çalıştırılabilir tek dosyadır; .deb Debian/Ubuntu içindir.";
-      } else if (deb) {
-        el.main.href = deb.browser_download_url;
-        el.mainLabel.textContent = "Linux (.deb) indir";
-        el.meta.textContent = `${deb.name} · ${boyutYaz(deb.size)}`;
-        el.alt.hidden = true;
-        el.note.textContent = "Debian/Ubuntu paketi doğrudan GitHub Releases'ten iner.";
-      } else {
-        fallbackGoster();
-      }
+      return;
     }
+
+    el.kicker.textContent = algilanan.bilinen ? "Linux algılandı" : "Linux sürümü";
+    el.version.textContent = `YIKIMLient v${surum}`;
+    if (app) {
+      el.main.href = app.url;
+      el.main.removeAttribute("target");
+      el.main.removeAttribute("rel");
+      el.mainLabel.textContent = "Linux (.AppImage) indir";
+      el.meta.textContent = app.ad + (app.boyut ? ` · ${boyutYaz(app.boyut)}` : "");
+      altHazirla(deb, `veya .deb indir${deb && deb.boyut ? ` (${boyutYaz(deb.boyut)})` : ""}`);
+      el.note.textContent = "AppImage tek dosya çalıştırılabilirdir; .deb Debian/Ubuntu içindir. Tıklayınca doğrudan iner.";
+    } else if (deb) {
+      el.main.href = deb.url;
+      el.main.removeAttribute("target");
+      el.main.removeAttribute("rel");
+      el.mainLabel.textContent = "Linux (.deb) indir";
+      el.meta.textContent = deb.ad + (deb.boyut ? ` · ${boyutYaz(deb.boyut)}` : "");
+      el.alt.hidden = true;
+      el.note.textContent = "Debian/Ubuntu paketi tıklayınca doğrudan iner.";
+    } else {
+      hataGoster();
+    }
+  }
+
+  async function zamanAsimliJson(url, basliklar) {
+    const kontrol = new AbortController();
+    const zaman = setTimeout(() => kontrol.abort(), 12000);
+    try {
+      const yanit = await fetch(url, {
+        headers: basliklar,
+        signal: kontrol.signal,
+        cache: "no-store",
+      });
+      if (!yanit.ok) throw new Error(`HTTP ${yanit.status}`);
+      return await yanit.json();
+    } finally {
+      clearTimeout(zaman);
+    }
+  }
+
+  function apiSonucuIsle(veri) {
+    const surum = String(veri.tag_name || veri.version || "").replace(/^v/, "");
+    if (!surum) throw new Error("sürüm yok");
+    const assetler = Array.isArray(veri.assets) ? veri.assets : [];
+    const win = assetBul(assetler, [[".exe"], [".msi"]]);
+    const app = assetBul(assetler, [[".appimage"]]);
+    const deb = assetBul(assetler, [[".deb"]]);
+    durum.surum = surum;
+    durum.indirmeler = {
+      windows: win ? { url: win.browser_download_url, ad: win.name, boyut: win.size } : null,
+      linuxAppImage: app ? { url: app.browser_download_url, ad: app.name, boyut: app.size } : null,
+      linuxDeb: deb ? { url: deb.browser_download_url, ad: deb.name, boyut: deb.size } : null,
+    };
+  }
+
+  function latestJsonIsle(veri) {
+    const surum = String(veri.version || "").replace(/^v/, "");
+    if (!surum) throw new Error("sürüm yok");
+    durum.surum = surum;
+    const platformlar = veri.platforms || {};
+    const adlar = {
+      windows: `YIKIMLient_${surum}_x64-setup.exe`,
+      linuxAppImage: `YIKIMLient_${surum}_amd64.AppImage`,
+      linuxDeb: `YIKIMLient_${surum}_amd64.deb`,
+    };
+    const kaynak = (anahtar, ad) => {
+      const p = platformlar[anahtar];
+      return { url: (p && p.url) || dosyaUrl(ad), ad, boyut: 0 };
+    };
+    durum.indirmeler = {
+      windows: kaynak("windows-x86_64", adlar.windows),
+      linuxAppImage: kaynak("linux-x86_64", adlar.linuxAppImage),
+      linuxDeb: kaynak("linux-x86_64-deb", adlar.linuxDeb),
+    };
   }
 
   async function releaseYukle() {
     try {
-      const kontrol = new AbortController();
-      const zaman = setTimeout(() => kontrol.abort(), 12000);
-      const yanit = await fetch(LATEST_API, {
-        headers: { Accept: "application/vnd.github+json" },
-        signal: kontrol.signal,
-        cache: "no-store",
-      });
-      clearTimeout(zaman);
-      if (!yanit.ok) throw new Error(`HTTP ${yanit.status}`);
-      const veri = await yanit.json();
-      const assetler = Array.isArray(veri.assets) ? veri.assets : [];
-      durum.release = veri;
-      durum.assetler = {
-        windows: assetBul(assetler, [[".exe"], [".msi"]]),
-        linuxAppImage: assetBul(assetler, [[".appimage"]]),
-        linuxDeb: assetBul(assetler, [[".deb"]]),
-      };
+      const veri = await zamanAsimliJson(LATEST_API, { Accept: "application/vnd.github+json" });
+      apiSonucuIsle(veri);
       kartiGuncelle();
+      return;
     } catch (hata) {
-      durum.release = null;
+      // API sınırı veya ağ hatası: latest.json üzerinden sürümü öğren
+    }
+    try {
+      const veri = await zamanAsimliJson(LATEST_JSON, { Accept: "application/json" });
+      latestJsonIsle(veri);
+      kartiGuncelle();
+      return;
+    } catch (hata) {
+      durum.surum = "";
+      durum.indirmeler = { windows: null, linuxAppImage: null, linuxDeb: null };
       kartiGuncelle();
     }
   }

@@ -6,9 +6,9 @@
 
 **Ultra hafif, ultra hızlı Minecraft launcher ve oyun içi mod ekosistemi.**
 
-Tauri 2 + Rust çekirdeği · 1.21.x ve 26.x desteği · Fabric mod paketleri · GitHub'dan otomatik güncellenen modlar
+Tauri 2 + Rust çekirdeği · Fabric mod paketleri · GitHub'dan otomatik güncellenen modlar
 
-[Site](https://yksami1.github.io/yikimlient/) · [İndir](https://github.com/YKSAMI1/yikimlient/releases/latest) · [Mod Havuzu](https://github.com/YKSAMI1/yikimlient/releases/tag/sicak) · [Lisans](LICENSE)
+[Site](https://yksami1.github.io/yikimlient/) · [İndir](https://yksami1.github.io/yikimlient/#indir) · [Mod Havuzu](https://github.com/YKSAMI1/yikimlient/releases/tag/sicak) · [Lisans](LICENSE)
 
 </div>
 
@@ -30,8 +30,7 @@ için özgün olarak geliştirilmiştir.
 
 ## Öne çıkan özellikler
 
-- **Çoklu sürüm desteği:** Minecraft 1.21, 1.21.1–1.21.11 ve 26.1, 26.1.1, 26.1.2, 26.2, 26.3.
-  Sürüme uygun Fabric adaptörü ve jar otomatik seçilir.
+- **Sürüme uygun kurulum:** Sürüme uygun Fabric adaptörü ve jar otomatik seçilir.
 - **Çevrimiçi mod havuzu:** YIKIM çekirdeği, YIKIM Plus ve YIKIM Config/Compose jar'ları
   launcher paketine gömülmez. Küçük bir `sicak.json` manifesti okunur, eksik veya güncel
   olmayan dosyalar GitHub Releases'ten indirilir.
@@ -76,7 +75,7 @@ varlıkları yer alır. Mod dağıtımı şu adımlarla yürür:
    `https://github.com/YKSAMI1/yikimlient/releases/download/sicak/sicak.json` indirilir.
    Manifest; çekirdek (`mods`), Plus (`plus`) ve arayüz (`arayuz`) paketlerini dosya adı,
    hedef Minecraft sürümü, indirme adresi ve SHA-256 ile listeler.
-2. **İhtiyaç belirlenir:** Çekirdek jar'lar küçük olduğu için tüm desteklenen sürümler
+2. **İhtiyaç belirlenir:** Çekirdek jar'lar küçük olduğu için ihtiyaç duyulan tüm sürümler
    indirilir. Plus ve arayüz jar'ları büyük olduğundan yalnızca kurulu örneklerin (veya
    o an başlatılan örneğin) Minecraft sürümü için gerekli olanlar seçilir.
 3. **İndirme ve doğrulama:** Dosyalar `app_dir/sicak` havuzuna `.yari` uzantısıyla yazılır,
@@ -85,7 +84,7 @@ varlıkları yer alır. Mod dağıtımı şu adımlarla yürür:
 4. **Kurulum:** `yikim_mod` havuzdaki en uygun jar'ları seçer:
    - Çekirdek: birebir Minecraft sürümü, yoksa aynı major.minor içinde en yakın patch.
    - Plus: `fabric.mod.json` içindeki `depends.minecraft` aralığı hedefi kapsamalıdır;
-     böylece ara sürümler (ör. 1.21.2 → 1.21.4 jar'ı, 26.1.1 → 26.1 jar'ı) doğru eşlenir.
+     böylece oynanan sürüme uygun jar doğru eşlenir.
    - Arayüz: YIKIM Config ve YIKIM Compose jar'ları sürüm kısıtına uyuyorsa kurulur.
 5. **Temizlik:** Kurulumun `mods` klasöründeki eski YIKIM jar'ları kaldırılır, havuzda
    manifestte artık yer almayan eski sürümler silinir.
@@ -95,8 +94,9 @@ pakette bulunan yedek dosyalar kullanılmaya devam edilir.
 
 ## İndirme
 
-En son sürümü [Releases](https://github.com/YKSAMI1/yikimlient/releases/latest) sayfasından
-veya [proje sitesinden](https://yksami1.github.io/yikimlient/) indirebilirsin.
+En son sürümü [proje sitesinden](https://yksami1.github.io/yikimlient/#indir) indirebilirsin.
+Site işletim sistemini algılar; Windows'ta kurulum `.exe` dosyasını, Linux'ta seçtiğin
+`.AppImage` veya `.deb` paketini tıklayınca doğrudan indirir.
 
 | Platform | Dosya | Açıklama |
 | --- | --- | --- |
@@ -174,7 +174,9 @@ derlenir ve release'e eklenir.
 
 `site/` klasörü SSG gerektirmeyen statik bir sitedir ve GitHub Pages ile yayınlanır.
 `main.js`, işletim sistemini algılayıp GitHub Releases API'sinden en son Windows veya
-Linux paketini seçer. API'ye erişilemezse doğrudan Releases sayfasına yönlendirir.
+Linux paketini seçer ve indirme düğmesini doğrudan dosya indirme adresine bağlar.
+API'ye erişilemezse `latest.json` üzerinden sürümü öğrenip dosya adresini kendisi kurar;
+yine de ulaşılamazsa sayfa yenileme uyarısı gösterir.
 
 Yerelde önizlemek için:
 
