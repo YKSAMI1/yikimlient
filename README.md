@@ -191,6 +191,20 @@ npx serve site
 - İndirilen modlar bilinen dosya adı kalıpları ve zorunlu SHA-256 doğrulamasıyla kabul edilir.
 - Alt hesap oturumları ve yapılandırmalar cihazda kalır; yalnızca açıkça gerekli olan
   işlemler için ağ istekleri yapılır.
+- Ayrıntılı bilgi: [Gizlilik Politikası](PRIVACY.md).
+
+## Code signing policy
+
+Windows kurulum paketleri (`YIKIMLient_*-setup.exe`) SignPath Foundation'ın ücretsiz açık
+kaynak imzalama programı ile imzalanır.
+
+> Free code signing provided by SignPath.io, certificate by SignPath Foundation
+
+- **Code signing policy:** [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md)
+- **Privacy policy:** [PRIVACY.md](PRIVACY.md)
+- **Ekip rolleri:** Authors, Reviewers ve Approvers — YKSAMI1 (https://github.com/YKSAMI1)
+- Yalnızca bu depodan GitHub Actions ile derlenen ve GitHub Releases'e eklenen paketler
+  imzalanır; her imza isteği ve sürüm bakımcı tarafından elle onaylanır.
 
 ## Katkı
 

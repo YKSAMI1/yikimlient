@@ -87,6 +87,7 @@
           </div>
           <div class="dl-foot">
             <span id="dl-note">Tıklayınca en son sürüm dosyası doğrudan indirilir.</span>
+            <span>Windows kurulumları için <a href="#imza-politikasi">Code signing policy</a> — Free code signing provided by SignPath.io, certificate by SignPath Foundation.</span>
           </div>
         </div>
 
@@ -265,6 +266,31 @@
         </details>
       </div>
     </section>
+
+    <!-- CODE SIGNING POLICY -->
+    <section class="section" id="imza-politikasi">
+      <div class="section-head reveal">
+        <span class="eyebrow">Code signing policy</span>
+        <h2>İmza politikası</h2>
+        <p>Free code signing provided by SignPath.io, certificate by SignPath Foundation</p>
+      </div>
+      <div class="faq">
+        <details class="reveal" open>
+          <summary>Windows paketleri nasıl imzalanıyor?</summary>
+          <p>Yalnızca bu herkese açık depodan GitHub Actions ile derlenen ve GitHub Releases'e eklenen
+            Windows NSIS kurulum paketleri (<code>YIKIMLient_*-setup.exe</code>) SignPath Foundation'ın
+            ücretsiz açık kaynak imzalama programı üzerinden imzalanır. Her sürüm ve imza isteği bakımcı
+            tarafından elle onaylanır. Özel imza anahtarı projede, CI sırlarında veya sürüm dosyalarında tutulmaz.</p>
+        </details>
+        <details class="reveal">
+          <summary>Ekip rolleri ve gizlilik politikası</summary>
+          <p>Authors, Reviewers ve Approvers: YKSAMI1 (<a href="https://github.com/YKSAMI1" target="_blank" rel="noopener">github.com/YKSAMI1</a>).
+            Dışarıdan gelen tüm değişiklikler birleştirilmeden önce bakımcı tarafından incelenir.
+            Ayrıntılar: <a href="https://github.com/YKSAMI1/yikimlient/blob/main/CODE_SIGNING_POLICY.md" target="_blank" rel="noopener">Code signing policy</a>
+            ve <a href="https://github.com/YKSAMI1/yikimlient/blob/main/PRIVACY.md" target="_blank" rel="noopener">Privacy policy</a>.</p>
+        </details>
+      </div>
+    </section>
   </main>
 
   <footer class="footer">
@@ -277,6 +303,8 @@
       <div class="footer-links">
         <a href="https://github.com/YKSAMI1/yikimlient" target="_blank" rel="noopener">GitHub</a>
         <a href="https://github.com/YKSAMI1/yikimlient/blob/main/LICENSE" target="_blank" rel="noopener">GPL-3.0</a>
+        <a href="#imza-politikasi">Code signing policy</a>
+        <a href="https://github.com/YKSAMI1/yikimlient/blob/main/PRIVACY.md" target="_blank" rel="noopener">Gizlilik</a>
       </div>
     </div>
   </footer>
