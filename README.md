@@ -215,16 +215,8 @@ Oyunu kullanmak için yürürlükteki Minecraft lisans kurallarına uymanız ger
 
 ## Kaynakça ve Teşekkürler
 
-YIKIMLient'ın geliştirilmesinde aşağıdaki açık kaynak projelerden ve ekiplerinden ilham alındı, fikirlerinden ve altyapılarından yararlanıldı. Emeği geçen herkese teşekkür ederiz.
+YIKIMLient'ın arayüz tasarımında aşağıdaki açık kaynak projelerin yayımlanmış tasarımlarından yararlanıldı. Bu projeler ve ekipleri YIKIMLient'a katkıda bulunmamıştır; aramızda herhangi bir bağlantı, ortaklık veya onay yoktur. Tasarımlarını herkese açık paylaştıkları için teşekkür ederiz.
 
-- **[Polyfrost](https://github.com/Polyfrost)** ekibi ve katkıda bulunanlar — [@Wyvest](https://github.com/Wyvest), [@LynithDev](https://github.com/LynithDev), [@Kathund](https://github.com/Kathund), [@Deftu](https://github.com/Deftu), [@saadndm](https://github.com/saadndm).
-- **[OneConfig](https://github.com/Polyfrost/OneConfig)** — Polyfrost'un açık kaynak yapılandırma kütüphanesi; yapılandırma ve mod arayüzü yaklaşımı için ilham kaynağı.
-- **[OneLauncher / OneClient](https://github.com/Polyfrost/OneLauncher)** — Polyfrost'un açık kaynak launcher ve istemcisi; YIKIMLient arayüz tasarımında OneClient'ın sade, akıcı ve zarif dilinden esinlendi.
-
----
-
-<div align="center">
-
-**OneClient'ın sade ruhundan ilhamla, Rust hızıyla.** 🟠
-
-</div>
+- **[Polyfrost](https://github.com/Polyfrost)** — açık kaynak launcher ve kütüphane projeleriyle arayüz tasarımına yön veren ekosistem.
+- **[OneConfig](https://github.com/Polyfrost/OneConfig)** — açık kaynak yapılandırma kütüphanesi; yapılandırma ve mod arayüzü yaklaşımının tasarımında referans alındı.
+- **[OneLauncher / OneClient](https://github.com/Polyfrost/OneLauncher)** — açık kaynak launcher ve istemcisi; YIKIMLient arayüz tasarımında OneClient'ın sade ve akıcı tasarım dilinden esinlenildi. Kod, bileşenler ve grafikler YIKIMLient için özgün olarak geliştirilmiştir.
