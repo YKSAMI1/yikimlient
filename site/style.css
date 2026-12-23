@@ -364,7 +364,32 @@ button { font: inherit; }
   font-size: 0.78rem;
 }
 .dl-foot { flex-wrap: wrap; }
-#dl-count { color: var(--orange-2); font-weight: 600; text-align: right; }
+.join-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  margin: 0 auto 22px;
+  padding: 12px 24px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 138, 52, 0.45);
+  background: linear-gradient(135deg, rgba(255, 138, 52, 0.18), rgba(255, 122, 24, 0.05));
+  box-shadow: 0 0 28px rgba(255, 122, 24, 0.16);
+  color: #fff;
+  font-size: clamp(0.95rem, 2.2vw, 1.2rem);
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+}
+.join-count:empty { display: none; }
+#dl-count { display: inline; }
+#dl-count strong {
+  color: var(--orange-2);
+  font-size: 1.55em;
+  font-weight: 800;
+  vertical-align: -0.06em;
+  margin-right: 2px;
+}
 .dl-foot a { color: var(--orange-2); font-weight: 600; }
 .dl-foot a:hover { text-decoration: underline; }
 

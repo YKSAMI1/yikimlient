@@ -252,7 +252,10 @@
     if (!el.count) return;
     const sayi = Number(n);
     if (!Number.isFinite(sayi) || sayi < 0) return;
-    el.count.textContent = `${sayi.toLocaleString("tr-TR")} kişi indirip bize katıldı — sen de katıl! 🧡`;
+    const guclu = document.createElement("strong");
+    guclu.textContent = sayi.toLocaleString("tr-TR");
+    el.count.textContent = "";
+    el.count.append(guclu, " kişi indirip bize katıldı — sen de katıl! 🧡");
   }
 
   function kurulumMu(ad) {
