@@ -1,26 +1,28 @@
-name: Özellik önerisi
-description: YIKIMLient için fikir veya geliştirme önerisi paylaşın
+name: Özellik önerisi / Feature request
+description: YIKIMLient için fikir veya geliştirme önerisi paylaşın / Share an idea or improvement suggestion for YIKIMLient
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
-      value: Teşekkürler! Önerinizi olabildiğince açık anlatmaya çalışın.
+      value: |
+        Teşekkürler! Önerinizi olabildiğince açık anlatmaya çalışın.
+        Thanks! Try to describe your suggestion as clearly as possible.
   - type: textarea
     id: oneri
     attributes:
-      label: Öneri
-      description: Hangi özellik eklensin veya ne değişsin?
+      label: Öneri / Proposal
+      description: Hangi özellik eklensin veya ne değişsin? / Which feature should be added, or what should change?
     validations:
       required: true
   - type: textarea
     id: neden
     attributes:
-      label: Neden gerekli?
-      description: Bu önerinin hangi sorunu çözdüğünü veya nasıl bir kolaylık sağladığını anlatın.
+      label: Neden gerekli? / Why is it needed?
+      description: Bu önerinin hangi sorunu çözdüğünü veya nasıl bir kolaylık sağladığını anlatın. / Explain what problem this solves or what convenience it provides.
     validations:
       required: true
   - type: textarea
     id: alternatifler
     attributes:
-      label: Düşünülen alternatifler
-      description: Aklınıza gelen başka çözümler veya benzer özellikler.
+      label: Düşünülen alternatifler / Alternatives considered
+      description: Aklınıza gelen başka çözümler veya benzer özellikler. / Other solutions or similar features you have in mind.

@@ -1,5 +1,5 @@
-name: Hata bildirimi
-description: Launcher'da karşılaştığınız bir sorunu bildirin
+name: Hata bildirimi / Bug report
+description: Launcher'da karşılaştığınız bir sorunu bildirin / Report a problem you encountered in the launcher
 labels: ["bug"]
 body:
   - type: markdown
@@ -7,17 +7,19 @@ body:
       value: |
         Hata bildirdiğiniz için teşekkürler! Güvenlik açıkları için lütfen
         herkese açık issue açmayın; SECURITY.md dosyasındaki yolu izleyin.
+        Thanks for reporting a bug! For security vulnerabilities, please do not
+        open a public issue; follow the process in SECURITY.md.
   - type: textarea
     id: ne-oldu
     attributes:
-      label: Sorun ne?
-      description: Ne olduğunu ve ne olmasını beklediğinizi kısaca anlatın.
+      label: Sorun ne? / What is the issue?
+      description: Ne olduğunu ve ne olmasını beklediğinizi kısaca anlatın. / Briefly describe what happened and what you expected to happen.
     validations:
       required: true
   - type: textarea
     id: adimlar
     attributes:
-      label: Yeniden oluşturma adımları
+      label: Yeniden oluşturma adımları / Steps to reproduce
       placeholder: |
         1. ...
         2. ...
@@ -27,30 +29,30 @@ body:
   - type: input
     id: surum
     attributes:
-      label: Launcher sürümü
-      description: Ayarlar veya launcher başlığındaki sürüm numarası (ör. 0.10.54)
+      label: Launcher sürümü / Launcher version
+      description: Ayarlar veya launcher başlığındaki sürüm numarası (ör. 0.10.54) / Version number shown in Settings or the launcher title (e.g. 0.10.54)
     validations:
       required: true
   - type: dropdown
     id: isletim-sistemi
     attributes:
-      label: İşletim sistemi
+      label: İşletim sistemi / Operating system
       options:
         - Windows
         - Linux
-        - Diğer
+        - Diğer / Other
     validations:
       required: true
   - type: textarea
     id: log
     attributes:
-      label: Log veya ekran görüntüsü
-      description: İlgili log satırlarını veya ekran görüntüsünü buraya ekleyin. Kişisel bilgi (adres, e-posta, token) yazmayın.
+      label: Log veya ekran görüntüsü / Logs or screenshots
+      description: İlgili log satırlarını veya ekran görüntüsünü buraya ekleyin. Kişisel bilgi (adres, e-posta, token) yazmayın. / Paste relevant log lines or attach a screenshot. Do not include personal information (address, email, token).
       render: shell
   - type: checkboxes
     id: kontrol
     attributes:
-      label: Kontrol listesi
+      label: Kontrol listesi / Checklist
       options:
-        - label: Bu konuda açılmış başka bir issue olup olmadığına baktım.
+        - label: Bu konuda açılmış başka bir issue olup olmadığına baktım. / I checked whether an issue already exists for this problem.
           required: true

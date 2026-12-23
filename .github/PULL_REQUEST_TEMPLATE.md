@@ -1,24 +1,22 @@
-<!-- English: PULL_REQUEST_TEMPLATE.en.md -->
+## Özet / Summary
 
-## Özet
+Bu değişiklik neyi ve neden değiştiriyor? / What does this change alter, and why?
 
-Bu değişiklik neyi ve neden değiştiriyor?
+## Değişiklik türü / Type of change
 
-## Değişiklik türü
+- [ ] Hata düzeltmesi / Bug fix
+- [ ] Yeni özellik / New feature
+- [ ] Belge/geliştirici deneyimi / Documentation / developer experience
+- [ ] Diğer (açıklayın) / Other (please describe)
 
-- [ ] Hata düzeltmesi
-- [ ] Yeni özellik
-- [ ] Belge/geliştirici deneyimi
-- [ ] Diğer (açıklayın)
+## Kontrol listesi / Checklist
 
-## Kontrol listesi
+- [ ] Değişiklikler ilgili modülde küçük ve odaklı tutuldu / Changes are kept small and focused in the relevant module
+- [ ] `npm run check` geçti / passes
+- [ ] `cargo test --lib` geçti / passes
+- [ ] Gizli bilgi, token veya API anahtarı eklenmedi / No secrets, tokens, or API keys were added
+- [ ] README veya ilgili doküman güncellendi (gerekiyorsa) / README or relevant docs were updated (if needed)
 
-- [ ] Değişiklikler ilgili modülde küçük ve odaklı tutuldu
-- [ ] `npm run check` geçti
-- [ ] `cargo test --lib` geçti
-- [ ] Gizli bilgi, token veya API anahtarı eklenmedi
-- [ ] README veya ilgili doküman güncellendi (gerekiyorsa)
+## Nasıl test edildi? / How was it tested?
 
-## Nasıl test edildi?
-
-Kısaca test adımlarını veya ekran görüntüsünü ekleyin.
+Kısaca test adımlarını veya ekran görüntüsünü ekleyin. / Briefly add the test steps or a screenshot.
