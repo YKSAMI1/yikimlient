@@ -10,6 +10,8 @@ Tauri 2 + Rust çekirdeği · Fabric mod paketleri · GitHub'dan otomatik günce
 
 [Site](https://yksami1.github.io/yikimlient/) · [İndir](https://yksami1.github.io/yikimlient/#indir) · [Mod Havuzu](https://github.com/YKSAMI1/yikimlient/releases/tag/sicak) · [Lisans](LICENSE)
 
+[![Windows indirme sayısı](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FYKsami1%2Fyikimlient%2Fmain%2Fsite%2Fdownloads.json&query=%24.windows&label=Windows%20indirme&color=ff8a34&logo=windows)](https://github.com/YKsami1/yikimlient/releases)
+
 </div>
 
 ---

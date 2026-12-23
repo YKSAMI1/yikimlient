@@ -4,6 +4,8 @@
   const REPO = "YKSAMI1/yikimlient";
   const LATEST_API = `https://api.github.com/repos/${REPO}/releases/latest`;
   const LATEST_JSON = `https://github.com/${REPO}/releases/latest/download/latest.json`;
+  const DOWNLOADS_JSON = `https://raw.githubusercontent.com/${REPO}/main/site/downloads.json`;
+  const RELEASES_API = `https://api.github.com/repos/${REPO}/releases?per_page=100`;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   document.documentElement.classList.add("js");
@@ -63,6 +65,7 @@
     mainLabel: document.getElementById("dl-main-label"),
     alt: document.getElementById("dl-alt"),
     note: document.getElementById("dl-note"),
+    count: document.getElementById("dl-count"),
     tabs: Array.from(document.querySelectorAll(".os-tab")),
   };
 
@@ -241,6 +244,54 @@
 
   tabGuncelle();
   releaseYukle();
+
+  // ---------------------------------------------------------------------------
+  // toplam indirme sayısı (.exe asset'lerinin GitHub indirme sayıları)
+  // ---------------------------------------------------------------------------
+  function sayiYaz(n) {
+    if (!el.count) return;
+    const sayi = Number(n);
+    if (!Number.isFinite(sayi) || sayi < 0) return;
+    el.count.textContent = `Toplam ${sayi.toLocaleString("tr-TR")} indirme`;
+  }
+
+  async function apiIndirmeToplami() {
+    let toplam = 0;
+    let sayfa = 1;
+    while (sayfa <= 10) {
+      const veri = await zamanAsimliJson(`${RELEASES_API}&page=${sayfa}`, {
+        Accept: "application/vnd.github+json",
+      });
+      if (!Array.isArray(veri) || veri.length === 0) break;
+      for (const rel of veri) {
+        for (const asset of rel.assets || []) {
+          const ad = String(asset.name || "").toLowerCase();
+          if (ad.endsWith(".exe")) toplam += Number(asset.download_count) || 0;
+        }
+      }
+      if (veri.length < 100) break;
+      sayfa++;
+    }
+    return toplam;
+  }
+
+  async function indirmeSayisiYukle() {
+    if (!el.count) return;
+    try {
+      const veri = await zamanAsimliJson(DOWNLOADS_JSON, { Accept: "application/json" });
+      sayiYaz(veri.windows);
+      return;
+    } catch (hata) {
+      // raw dosya alınamadıysa GitHub API'den hesapla
+    }
+    try {
+      sayiYaz(await apiIndirmeToplami());
+    } catch (hata) {
+      // sessizce geç; sayaç boş kalır
+    }
+  }
+
+  indirmeSayisiYukle();
 
   // ---------------------------------------------------------------------------
   // navigasyon

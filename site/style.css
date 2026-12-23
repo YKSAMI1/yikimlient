@@ -363,6 +363,8 @@ button { font: inherit; }
   color: var(--muted);
   font-size: 0.78rem;
 }
+.dl-foot { flex-wrap: wrap; }
+#dl-count { color: var(--orange-2); font-weight: 600; white-space: nowrap; }
 .dl-foot a { color: var(--orange-2); font-weight: 600; }
 .dl-foot a:hover { text-decoration: underline; }
 
