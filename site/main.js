@@ -255,6 +255,11 @@
     el.count.textContent = `Toplam ${sayi.toLocaleString("tr-TR")} indirme`;
   }
 
+  function kurulumMu(ad) {
+    const kucuk = String(ad || "").toLowerCase();
+    return kucuk.endsWith(".exe") || kucuk.endsWith(".appimage") || kucuk.endsWith(".deb");
+  }
+
   async function apiIndirmeToplami() {
     let toplam = 0;
     let sayfa = 1;
@@ -265,8 +270,7 @@
       if (!Array.isArray(veri) || veri.length === 0) break;
       for (const rel of veri) {
         for (const asset of rel.assets || []) {
-          const ad = String(asset.name || "").toLowerCase();
-          if (ad.endsWith(".exe")) toplam += Number(asset.download_count) || 0;
+          if (kurulumMu(asset.name)) toplam += Number(asset.download_count) || 0;
         }
       }
       if (veri.length < 100) break;
@@ -279,7 +283,10 @@
     if (!el.count) return;
     try {
       const veri = await zamanAsimliJson(DOWNLOADS_JSON, { Accept: "application/json" });
-      sayiYaz(veri.windows);
+      const toplam = Number.isFinite(Number(veri.total))
+        ? Number(veri.total)
+        : (Number(veri.windows) || 0) + (Number(veri.linux) || 0);
+      sayiYaz(toplam);
       return;
     } catch (hata) {
       // raw dosya alınamadıysa GitHub API'den hesapla

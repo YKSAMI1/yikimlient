@@ -1,7 +1,7 @@
-// Tum GitHub release'lerindeki Windows kurulum (.exe) asset'lerinin indirme
-// sayilarini toplar ve site/downloads.json dosyasina yazar.
-// Site ve GitHub indirmeleri ayni release asset URL'sinden gectigi icin
-// GitHub'in asset download_count degeri ikisini birlikte kapsar.
+// Tum GitHub release'lerindeki launcher kurulum dosyalarinin (Windows .exe,
+// Linux .AppImage, .deb) indirme sayilarini toplar ve site/downloads.json
+// dosyasina yazar. Site ve GitHub indirmeleri ayni release asset URL'sinden
+// gectigi icin GitHub'in asset download_count degeri ikisini birlikte kapsar.
 
 import { writeFileSync } from "node:fs";
 
@@ -13,7 +13,14 @@ const headers = {
 };
 if (token) headers.Authorization = `Bearer ${token}`;
 
-let toplam = 0;
+function turuBul(ad) {
+  const kucuk = String(ad || "").toLowerCase();
+  if (kucuk.endsWith(".exe")) return "windows";
+  if (kucuk.endsWith(".appimage") || kucuk.endsWith(".deb")) return "linux";
+  return null;
+}
+
+const sayim = { windows: 0, linux: 0 };
 let surumSayisi = 0;
 let sayfa = 1;
 
@@ -25,19 +32,22 @@ while (sayfa <= 50) {
   for (const rel of veri) {
     surumSayisi++;
     for (const asset of rel.assets || []) {
-      const ad = String(asset.name || "").toLowerCase();
-      if (ad.endsWith(".exe")) toplam += Number(asset.download_count) || 0;
+      const tur = turuBul(asset.name);
+      if (tur) sayim[tur] += Number(asset.download_count) || 0;
     }
   }
   if (veri.length < 100) break;
   sayfa++;
 }
 
+const toplam = sayim.windows + sayim.linux;
 const cikti = {
-  windows: toplam,
+  total: toplam,
+  windows: sayim.windows,
+  linux: sayim.linux,
   releases: surumSayisi,
   updated: new Date().toISOString(),
 };
 
 writeFileSync(new URL("../site/downloads.json", import.meta.url), JSON.stringify(cikti, null, 2) + "\n", "utf8");
-console.log(`Windows .exe indirme toplami: ${toplam} (${surumSayisi} surum)`);
+console.log(`Toplam indirme: ${toplam} (Windows ${sayim.windows}, Linux ${sayim.linux}, ${surumSayisi} surum)`);

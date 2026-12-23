@@ -1,5 +1,7 @@
 {
+  "total": 42,
   "windows": 19,
+  "linux": 23,
   "releases": 5,
-  "updated": "2026-12-23T19:05:14.704Z"
+  "updated": "2026-12-23T19:07:58.670Z"
 }
