@@ -29,6 +29,25 @@ kararları ve ilham bu yönde olsa da tüm kod, bileşenler, grafikler ve varlı
 için özgün olarak geliştirilmiştir.
 
 > Ücretsizdir, reklam içermez ve GPL-3.0 lisansıyla açık kaynaktır.
+>
+> **Her özellik herkese açık:** Orijinal hesap şartı yok — cracked hesaplar da launcher'ın tüm ayrıcalıklarından ücretsiz yararlanır.
+
+## Neden YIKIMLient? Herkes için, hesabı ne olursa olsun
+
+Diğer launcher'ların ve modların yalnızca orijinal (Microsoft) hesaplara sunduğu ayrıcalıkları
+YIKIMLient ücretsiz olarak **herkese** verir. Microsoft hesabın olsun ya da cracked/offline
+oynuyor ol; özelliklerin hiçbiri hesap türüne göre kilitlenmez:
+
+- **Dünya paylaşımı:** Cracked oyuncular dahil herkes kendi dünyasını paylaşabilir, arkadaşlarıyla
+  aynı dünyada oynayabilir.
+- **Mesajlaşma ve sohbet:** Arkadaş listesi, partiler, mesajlaşma ve oyun içi sohbet herkese
+  açıktır; orijinal hesap zorunlu değildir.
+- **Kozmetikler:** Pelerin, elytra, kanat ve daha fazlası — herkes kendi tasarımını ücretsiz
+  kullanır, farklı cihazlarda yanında taşır.
+- **Modlar ve mod paketleri:** Mod kataloğu, tek tıkla mod kurulumu ve Fabric mod paketleri
+  tüm oyunculara açıktır.
+- **Reklamsız ve ücretsiz:** Premium üyelik, özellik kilidi ya da reklam yok; herkes aynı
+  launcher'ı eksiksiz kullanır.
 
 ## Öne çıkan özellikler
 
@@ -41,12 +60,13 @@ için özgün olarak geliştirilmiştir.
   Eski ya da çakışan jar'lar temizlenir, "duplicate mod id" hataları önlenir.
 - **Fabric mod paketleri:** Mod kataloğu üzerinden mod arama, sürüm filtreleme, tek tıkla
   kurulum, aç/kapat yönetimi ve mod paketi içe/dışa aktarma.
-- **Hesaplar:** Microsoft hesabıyla güvenli giriş ve offline hesap desteği. Oturum bilgileri
-  yalnızca cihazında şifreli olarak tutulur.
-- **Kozmetikler:** Pelerin, elytra, kanatlar ve daha fazlası; hesaba bağlı kaydedilir ve
-  farklı cihazlarda geri yüklenir. Canlı 3D önizleme ve renk/desen düzenleme.
-- **Sosyal özellikler:** Arkadaş listesi, partiler, oyun içi sohbet ve Discord doğrulama
-  altyapısıyla topluluk entegrasyonu.
+- **Hesaplar:** Microsoft hesabıyla güvenli giriş ve offline (cracked) hesap desteği. Oturum
+  bilgileri yalnızca cihazında şifreli olarak tutulur; özellikler hesap türüne göre kilitlenmez.
+- **Kozmetikler:** Pelerin, elytra, kanatlar ve daha fazlası; orijinal hesap şartı olmadan
+  herkes kullanabilir. Hesaba bağlı kaydedilir, farklı cihazlarda geri yüklenir. Canlı 3D
+  önizleme ve renk/desen düzenleme.
+- **Sosyal özellikler:** Arkadaş listesi, partiler, mesajlaşma, dünya paylaşımı, oyun içi sohbet
+  ve Discord doğrulama altyapısıyla topluluk entegrasyonu — cracked oyuncular dahil herkese açık.
 - **Hafif çalışma:** Rust çekirdeği, düşük bellek kullanımı, arka planda gereksiz ağ
   trafiği olmadan yalnızca açılışta güncelleme kontrolü.
 - **Windows ve Linux:** Windows NSIS kurulum paketi; Linux için `.deb` ve `.AppImage`
