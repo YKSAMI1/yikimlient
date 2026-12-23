@@ -66,6 +66,7 @@
     alt: document.getElementById("dl-alt"),
     note: document.getElementById("dl-note"),
     count: document.getElementById("dl-count"),
+    number: document.getElementById("dl-number"),
     tabs: Array.from(document.querySelectorAll(".os-tab")),
   };
 
@@ -249,13 +250,11 @@
   // toplam indirme sayısı (.exe asset'lerinin GitHub indirme sayıları)
   // ---------------------------------------------------------------------------
   function sayiYaz(n) {
-    if (!el.count) return;
+    if (!el.count || !el.number) return;
     const sayi = Number(n);
     if (!Number.isFinite(sayi) || sayi < 0) return;
-    const guclu = document.createElement("strong");
-    guclu.textContent = sayi.toLocaleString("tr-TR");
-    el.count.textContent = "";
-    el.count.append(guclu, " kişi indirip bize katıldı — sen de katıl! 🧡");
+    el.number.textContent = `${sayi.toLocaleString("tr-TR")} kişi`;
+    el.count.textContent = "indirip bize katıldı — sen de katıl! 🧡";
   }
 
   function kurulumMu(ad) {
