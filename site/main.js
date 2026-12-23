@@ -252,7 +252,7 @@
     if (!el.count) return;
     const sayi = Number(n);
     if (!Number.isFinite(sayi) || sayi < 0) return;
-    el.count.textContent = `Toplam ${sayi.toLocaleString("tr-TR")} indirme`;
+    el.count.textContent = `${sayi.toLocaleString("tr-TR")} kişi indirip bize katıldı — sen de katıl! 🧡`;
   }
 
   function kurulumMu(ad) {
