@@ -1,0 +1,56 @@
+name: Hata bildirimi
+description: Launcher'da karşılaştığınız bir sorunu bildirin
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Hata bildirdiğiniz için teşekkürler! Güvenlik açıkları için lütfen
+        herkese açık issue açmayın; SECURITY.md dosyasındaki yolu izleyin.
+  - type: textarea
+    id: ne-oldu
+    attributes:
+      label: Sorun ne?
+      description: Ne olduğunu ve ne olmasını beklediğinizi kısaca anlatın.
+    validations:
+      required: true
+  - type: textarea
+    id: adimlar
+    attributes:
+      label: Yeniden oluşturma adımları
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: surum
+    attributes:
+      label: Launcher sürümü
+      description: Ayarlar veya launcher başlığındaki sürüm numarası (ör. 0.10.54)
+    validations:
+      required: true
+  - type: dropdown
+    id: isletim-sistemi
+    attributes:
+      label: İşletim sistemi
+      options:
+        - Windows
+        - Linux
+        - Diğer
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log veya ekran görüntüsü
+      description: İlgili log satırlarını veya ekran görüntüsünü buraya ekleyin. Kişisel bilgi (adres, e-posta, token) yazmayın.
+      render: shell
+  - type: checkboxes
+    id: kontrol
+    attributes:
+      label: Kontrol listesi
+      options:
+        - label: Bu konuda açılmış başka bir issue olup olmadığına baktım.
+          required: true

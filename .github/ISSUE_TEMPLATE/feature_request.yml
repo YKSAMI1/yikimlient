@@ -1,0 +1,26 @@
+name: Özellik önerisi
+description: YIKIMLient için fikir veya geliştirme önerisi paylaşın
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: Teşekkürler! Önerinizi olabildiğince açık anlatmaya çalışın.
+  - type: textarea
+    id: oneri
+    attributes:
+      label: Öneri
+      description: Hangi özellik eklensin veya ne değişsin?
+    validations:
+      required: true
+  - type: textarea
+    id: neden
+    attributes:
+      label: Neden gerekli?
+      description: Bu önerinin hangi sorunu çözdüğünü veya nasıl bir kolaylık sağladığını anlatın.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatifler
+    attributes:
+      label: Düşünülen alternatifler
+      description: Aklınıza gelen başka çözümler veya benzer özellikler.
