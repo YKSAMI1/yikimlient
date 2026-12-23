@@ -1624,6 +1624,9 @@ fn build_jvm_args(
     // kurulum adını göstersin diye — boşluksuz base yok, isim JVM argümanına
     // zararsızdır (tırnak gerekmez; JVM boşluklu -D değerlerini destekler).
     out.push(format!("-Dyikimlient.instanceName={}", inst.name.replace(['\n', '\r'], " ")));
+    // Launcher surumu: Discord presence ("YIKIMLient <surum> ile oynuyor")
+    // mod tarafinda da ayni surum yazsin.
+    out.push(format!("-Dyikimlient.launcherVersion={}", crate::APP_VERSION));
 
     // version json jvm args
     let natives_str = natives_dir.to_string_lossy().replace('\\', "/");
@@ -1997,9 +2000,10 @@ pub async fn launch_game(
     let pid = child.id();
     yikim_log(format!("oyun PID: {pid}"));
 
-    // Discord presence'i OYUN İÇİN mod gönderir (YikimDiscord — yerel pipe).
-    // Launcher'dan gönderilirse javaw algılaması RPC'yi eziyordu ("Minecraft"
-    // başlığı görünüyordu). Burada tekrar gönderme — çakışma olmasın.
+    // Discord presence (oyun): asil gosterimi oyun icindeki mod (YikimDiscord)
+    // gonderir; mod olmayan kurulumlar icin yedek olarak oyun PID'i ile gonder.
+    crate::discord_rpc::game_presence(&inst.name, &inst.mc_version, "", pid);
+
 
     // canlı log: stdout + stderr → log dosyası + event; sunucu tespiti
     let stdout = child.stdout.take();

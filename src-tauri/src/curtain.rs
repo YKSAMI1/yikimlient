@@ -788,7 +788,8 @@ async fn process_restart_hedef(
 /// oyun kapandığında geri gösterilir — başka bir oyun hâlâ açıksa gizli kalır.
 /// Tek oyun senaryosundaki davranış birebir aynıdır (küme tek elemanlıdır).
 pub async fn handle_game_exit(app: &AppHandle, instance_id: &str, pid: u32) {
-    // Discord gösterimi kaldırıldı: gösterim Discord olmadan yapılır.
+    // Discord RPC: oyun kapandı → launcher presence'ine dön ("YIKIMLient açık").
+    crate::discord_rpc::launcher_presence();
     // Künyeyi kaldır: kurulum artık "oyun açık" sayılmaz → başka launcher'ın
     // jeton yazımı serbest kalır.
     if let Some(inst) = crate::instances::Instance::load(instance_id) {

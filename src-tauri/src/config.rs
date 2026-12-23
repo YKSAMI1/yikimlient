@@ -17,6 +17,11 @@ pub struct YikimConfig {
     pub hide_on_launch: bool,
     pub full_screen_game: bool,
     pub show_news: bool,
+    /// Discord Rich Presence (yalnizca yerel IPC, internet trafigi yok).
+    pub discord_rpc: bool,
+    /// Tek seferlik gecis isareti: eski config'lerde discord_rpc:false yaziliydi
+    /// ama RPC hic calismiyordu (kullanici secimi degil). Ilk yuklemede duzeltilir.
+    pub discord_rpc_v1: bool,
     pub last_selected_account: String,
     pub window_maximized: bool,
     pub stats_enabled: bool,
@@ -93,6 +98,8 @@ impl Default for YikimConfig {
             hide_on_launch: false,
             full_screen_game: false,
             show_news: true,
+            discord_rpc: true,
+            discord_rpc_v1: false,
             last_selected_account: String::new(),
             window_maximized: false,
             stats_enabled: true,
@@ -122,7 +129,12 @@ impl Default for YikimConfig {
 
 impl YikimConfig {
     pub fn load_or_default() -> Self {
-        let cfg: Self = crate::util::read_json(&config_path()).unwrap_or_default();
+        let mut cfg: Self = crate::util::read_json(&config_path()).unwrap_or_default();
+        if !cfg.discord_rpc_v1 {
+            cfg.discord_rpc = true;
+            cfg.discord_rpc_v1 = true;
+            let _ = cfg.save();
+        }
         cfg
     }
 

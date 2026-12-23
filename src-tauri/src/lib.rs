@@ -3,6 +3,7 @@ pub mod commands;
 pub mod config;
 pub mod core;
 pub mod curtain;
+pub mod discord_rpc;
 pub mod bellek;
 
 pub mod emote_binary;
@@ -388,6 +389,10 @@ pub fn run() {
             // "launcher girişi" rolü düşünce kozmetik ANINDA kilitlensin: arka plan
             // yoklaması webview gizliyken (oyun açıkken) de çalışır.
             guvenlik_komut::rol_yoklamayi_baslat(app.handle().clone());
+            // Discord Rich Presence: launcher acikken YIKIMLient logosu + indirme butonu
+            // (yalnizca yerel IPC, internet trafigi yok).
+            discord_rpc::basla();
+            discord_rpc::launcher_presence();
             if let Some(win) = app.get_webview_window("main") {
                 // BELLEK: yalnız pencere gizli/küçültülmüş halde 30 saniye
                 // kaldığında çalışma kümesini bir kez boşalt.

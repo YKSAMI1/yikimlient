@@ -6548,7 +6548,7 @@ dependencies = [
 
 [[package]]
 name = "yikimlient"
-version = "0.10.54"
+version = "0.10.55"
 dependencies = [
  "argon2",
  "base64 0.23.1",
