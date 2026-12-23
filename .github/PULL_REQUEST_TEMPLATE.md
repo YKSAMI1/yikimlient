@@ -1,3 +1,5 @@
+<!-- English: PULL_REQUEST_TEMPLATE.en.md -->
+
 ## Özet
 
 Bu değişiklik neyi ve neden değiştiriyor?

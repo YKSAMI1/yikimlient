@@ -1,5 +1,7 @@
 # Güvenlik Politikası
 
+> English: [SECURITY.en.md](SECURITY.en.md)
+
 ## Desteklenen sürümler
 
 Yalnızca en son yayımlanan sürüm güvenlik düzeltmeleri alır. Launcher otomatik

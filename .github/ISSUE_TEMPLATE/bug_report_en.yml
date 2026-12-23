@@ -1,0 +1,56 @@
+name: Bug report (English)
+description: Report a problem you encountered in the launcher
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! For security vulnerabilities, please do not
+        open a public issue; follow the process in SECURITY.en.md.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What is the issue?
+      description: Briefly describe what happened and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Launcher version
+      description: Version number shown in Settings or the launcher title (e.g. 0.10.54)
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - Linux
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Paste relevant log lines or attach a screenshot. Do not include personal information (address, email, token).
+      render: shell
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: I checked whether an issue already exists for this problem.
+          required: true

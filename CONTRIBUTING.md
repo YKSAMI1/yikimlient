@@ -1,5 +1,7 @@
 # Katkı Rehberi
 
+> English: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)
+
 YIKIMLient'a ilgi gösterdiğin için teşekkürler! Hata bildirimleri, öneriler ve
 pull request'ler memnuniyetle kabul edilir. Katılmadan önce lütfen
 [Davranış Kuralları](CODE_OF_CONDUCT.md) dosyasını okuyun.

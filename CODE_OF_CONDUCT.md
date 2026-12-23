@@ -1,5 +1,7 @@
 # Katılımcı Davranış Kuralları
 
+> English: [CODE_OF_CONDUCT.en.md](CODE_OF_CONDUCT.en.md)
+
 ## Taahhüdümüz
 
 YIKIMLient topluluğunda herkesin yaşadığı ortamı tacizden uzak, saygılı ve

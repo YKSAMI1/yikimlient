@@ -1,8 +1,8 @@
 blank_issues_enabled: true
 contact_links:
-  - name: Discord topluluğu
+  - name: Discord topluluğu / Discord community
     url: https://discord.gg/3zTCpMzeNq
-    about: Sorularınız ve hızlı yardım için Discord sunucumuza katılın.
-  - name: Güvenlik açığı bildirimi
+    about: Sorularınız ve hızlı yardım için Discord sunucumuza katılın. / Join our Discord server for questions and quick help.
+  - name: Güvenlik açığı bildirimi / Report a vulnerability
     url: https://github.com/YKsami1/yikimlient/security/advisories/new
-    about: Güvenlik açıklarını lütfen özel olarak bildirin; herkese açık issue açmayın.
+    about: Güvenlik açıklarını lütfen özel olarak bildirin; herkese açık issue açmayın. / Please report security vulnerabilities privately; do not open a public issue.
