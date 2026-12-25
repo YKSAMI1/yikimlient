@@ -1,8 +1,7 @@
 name: Windows Build
 
 # Windows NSIS kurulumunu herkese acik depodan CI'da derler.
-# Uretilen paket imzasiz artifact olarak yuklenir; SignPath ile imzalama
-# bakimci onayindan sonra yapilir.
+# Uretilen paket imzasiz artifact olarak yuklenir (kod imzasi yok).
 
 on:
   push:

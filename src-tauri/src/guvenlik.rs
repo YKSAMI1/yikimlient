@@ -365,9 +365,13 @@ fn hesaplari_yaz(liste: &[HesapYetkiKayit]) {
 }
 
 /// Bir hesabın kaydını güncelle/ekle (atomik yazma).
+///
+/// Aynı hesabın farklı yazımdaki (büyük/küçük harf, UUID tireleri) eski
+/// kaydı varsa o da temizlenir; aksi hâlde listede iki kayıt oluşup
+/// `yerel_yetki` ilk (bayat) kayda takılırdı.
 pub fn hesap_kaydet(k: &HesapYetkiKayit) {
     let mut liste = hesaplari_oku();
-    liste.retain(|x| x.anahtar != k.anahtar);
+    liste.retain(|x| !crate::hesap_yetki::anahtar_esit(&x.anahtar, &k.anahtar));
     liste.push(k.clone());
     hesaplari_yaz(&liste);
 }
@@ -381,7 +385,10 @@ pub fn hesap_kaydet(k: &HesapYetkiKayit) {
 /// doğru çalışır. Değer değiştiyse `true` döner.
 pub fn rol_yol_yaz(anahtar: &str, rol: bool) -> bool {
     let mut liste = hesaplari_oku();
-    let Some(kayit) = liste.iter_mut().find(|k| k.anahtar == anahtar) else {
+    let Some(kayit) = liste
+        .iter_mut()
+        .find(|k| crate::hesap_yetki::anahtar_esit(&k.anahtar, anahtar))
+    else {
         return false;
     };
     if kayit.rol_yol == rol {
@@ -471,12 +478,48 @@ pub fn hesap_kozmetik_kapali_yaz(anahtar: &str, ad: &str, kapali: bool) {
 /// bayrağa bakıp oyuncunun adının başındaki ✕ işaretini doğru gösterir
 /// (launcher kapalıyken / çevrimdışıyken de doğru çalışır).
 pub fn aktif_hesap_yaz(anahtar: &str) -> usize {
-    let dogrulandi = hesaplari_oku()
+    let kayitli = hesaplari_oku()
         .into_iter()
-        .find(|h| h.anahtar == anahtar)
+        .find(|h| crate::hesap_yetki::anahtar_esit(&h.anahtar, anahtar))
         .map(|h| h.dogrulandi)
         .unwrap_or(false);
+    // `hesaplar.json` kaydı eksik/bayat (ör. başka launcher sürümü tarafından
+    // "false" yazılmış) olsa bile gizli depoda parola özeti / orijinal hesap
+    // kanıtı varsa hesap doğrulanmıştır: oyunda ✕ görünmez.
+    let dogrulandi = kayitli || dogrulama_kaniti_var(anahtar);
     aktif_bayraklari_yaz(anahtar, dogrulandi)
+}
+
+/// Gizli depoda (DPAPI / 0600) bu hesabın doğrulama kanıtı var mı?
+///
+/// Kanıtlar `hesap_id` (`ms:<uuid>` / `offline:<uuid>`) anahtarıyla tutulur;
+/// eşleşme büyük/küçük harf ve UUID tirelerine toleranslıdır.
+pub fn dogrulama_kaniti_var(anahtar: &str) -> bool {
+    use crate::hesap_yetki::anahtar_esit;
+    let dolu_deger = |dosya: &str| -> bool {
+        let Some(metin) = gizli_oku(dosya) else { return false };
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(&metin) else { return false };
+        let Some(harita) = v.as_object() else { return false };
+        harita.iter().any(|(k, deger)| {
+            anahtar_esit(k, anahtar)
+                && deger
+                    .as_str()
+                    .map(|s| !s.trim().is_empty())
+                    .unwrap_or(false)
+        })
+    };
+    if dolu_deger("orijinal-parola.json") || dolu_deger("hesap-parola.json") {
+        return true;
+    }
+    let Some(metin) = gizli_oku("orijinal-anahtar.json") else { return false };
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(&metin) else { return false };
+    let Some(harita) = v.as_object() else { return false };
+    harita.iter().any(|(k, deger)| {
+        let Some(a) = deger.as_str().map(str::trim).filter(|s| !s.is_empty()) else {
+            return false;
+        };
+        anahtar_esit(k, anahtar) || anahtar_esit(a, anahtar)
+    })
 }
 
 // ---------- canlı değişim işareti (oyun açıkken anında yansıma) ----------
@@ -832,6 +875,77 @@ mod tests {
 
         // Kaydı olmayan hesap: sessizce geçilir (hata değil)
         assert!(!rol_yol_yaz("offline:yok", true));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Anahtar yazımı farklı olsa da (büyük harf / UUID tireleri) aynı hesap
+    /// tek kayıt olarak bulunmalı; kaydı olmayan ama gizli depoda parola
+    /// kanıtı olan hesap doğrulanmış bayrağı almalı.
+    #[test]
+    fn anahtar_eslemesi_toleransli_ve_kanit_dogrulamayi_korur() {
+        let _kilit = crate::test_kilit::kilitle();
+        let dir = gecici_dir("anahtar");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::env::set_var("YIKIM_APP_DIR", &dir);
+
+        let tasma = "ms:526E86D2-39D3-491E-82E1-23F5F07160A6";
+        hesap_kaydet(&HesapYetkiKayit {
+            anahtar: tasma.to_string(),
+            ad: "Oyuncu".into(),
+            tur: "microsoft".into(),
+            dogrulandi: true,
+            rol_yol: false,
+            kozmetik_serbest: true,
+            sahip_kilidi: false,
+            offline_izin_bitis: 0,
+            guncellendi: 0,
+        });
+        // tireli küçük harf yazımla taranan bölüm bulunur
+        let kucuk = "ms:526e86d2-39d3-491e-82e1-23f5f07160a6";
+        assert!(crate::hesap_yetki::yerel_yetki(kucuk).dogrulandi);
+        assert!(rol_yol_yaz(kucuk, true), "farklı yazımdaki rol yazılır");
+        // hesap_kaydet diğer yazımı temizler: tek kayıt kalır
+        hesap_kaydet(&HesapYetkiKayit {
+            anahtar: kucuk.to_string(),
+            ad: "Oyuncu".into(),
+            tur: "microsoft".into(),
+            dogrulandi: true,
+            rol_yol: true,
+            kozmetik_serbest: true,
+            sahip_kilidi: false,
+            offline_izin_bitis: 0,
+            guncellendi: 0,
+        });
+        assert_eq!(hesaplari_oku().len(), 1, "aynı hesap iki kayıt olmamalı");
+
+        // Kaydı yok ama gizli depoda orijinal parola kanıtı var → doğrulanmış
+        let inst = crate::instances::Instance {
+            id: "kanit-test-kurulum".into(),
+            name: "Kanit Test".into(),
+            ..Default::default()
+        };
+        crate::instances::create(inst).expect("kurulum oluşturulamadı");
+        let yikim = crate::core::instances_dir()
+            .join("kanit-test-kurulum")
+            .join(".yikim");
+        gizli_yaz(
+            "orijinal-parola.json",
+            r#"{"offline:11111111-2222-3333-4444-555555555555":"hash"}"#,
+        );
+        let cracked = "offline:11111111222233334444555555555555";
+        assert!(dogrulama_kaniti_var(cracked));
+        assert_eq!(aktif_hesap_yaz(cracked), 1);
+        assert_eq!(
+            std::fs::read_to_string(yikim.join("dogrulandi")).unwrap(),
+            "1",
+            "kanıt varsa doğrulama bayrağı 1 yazılmalı"
+        );
+        assert_eq!(
+            std::fs::read_to_string(yikim.join("aktif-hesap")).unwrap(),
+            cracked
+        );
+
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

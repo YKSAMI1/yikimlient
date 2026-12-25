@@ -61,11 +61,33 @@ pub fn hesap_anahtari(ad: &str, tur: &str, uuid: &str) -> String {
     }
 }
 
+/// Anahtar eşlemesi için normal biçim: küçük harf.
+///
+/// `ms:` / `offline:` önekli anahtarlarda UUID'nin tireleri de atılır
+/// (`ms:526E86D2-...` == `ms:526e86d2...`); `cracked:<ad>` anahtarında
+/// ad tire içerebileceği için yalnız küçük harfe çevrilir.
+pub fn anahtar_normal(anahtar: &str) -> String {
+    let k = anahtar.trim().to_lowercase();
+    if k.starts_with("ms:") || k.starts_with("offline:") {
+        k.replace('-', "")
+    } else {
+        k
+    }
+}
+
+/// İki hesap anahtarı aynı hesabı mı gösteriyor? (büyük/küçük harf, UUID tireleri)
+pub fn anahtar_esit(a: &str, b: &str) -> bool {
+    if a.trim().is_empty() || b.trim().is_empty() {
+        return false;
+    }
+    anahtar_normal(a) == anahtar_normal(b)
+}
+
 /// Yerel kayıttan son bilinen durumu oku (yoksa varsayılan: kilitli).
 pub fn yerel_yetki(anahtar: &str) -> HesapYetki {
     hesaplari_oku()
         .into_iter()
-        .find(|h| h.anahtar == anahtar)
+        .find(|h| anahtar_esit(&h.anahtar, anahtar))
         .map(|k| HesapYetki {
             anahtar: k.anahtar,
             ad: k.ad,
@@ -112,6 +134,17 @@ mod tests {
         assert_eq!(hesap_anahtari("Ali", "microsoft", "u1"), "ms:u1");
         assert_eq!(hesap_anahtari("Ali", "cracked", "u1"), "offline:u1");
         assert_eq!(hesap_anahtari("Ali", "cracked", ""), "cracked:ali");
+    }
+
+    #[test]
+    fn anahtar_eslemesi_tire_ve_buyuk_harfe_toleransli() {
+        assert!(anahtar_esit("ms:526E86D2-39D3-491E-82E1-23F5F07160A6", "ms:526e86d239d3491e82e123f5f07160a6"));
+        assert!(anahtar_esit("offline:11111111-2222-3333-4444-555555555555", "offline:11111111222233334444555555555555"));
+        assert!(anahtar_esit("cracked:Ali-Veli", "cracked:ali-veli"));
+        assert!(!anahtar_esit("cracked:ali", "cracked:ali-veli"), "cracked ad anahtarında tire atılmaz");
+        assert!(!anahtar_esit("ms:a", "offline:a"), "önek farklı");
+        assert!(!anahtar_esit("", ""));
+        assert!(!anahtar_esit("offline:a", " "));
     }
 
     #[test]

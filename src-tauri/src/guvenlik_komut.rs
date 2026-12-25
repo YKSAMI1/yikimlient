@@ -162,16 +162,34 @@ pub fn rol_yoklamayi_baslat(app: tauri::AppHandle) {
 }
 
 /// Yerel yetki kaydında yalnız doğrulama/rol alanlarını güncelle.
-/// Kayıt yoksa oluşturmaz (ad/tur boş kalmasın); sahip kilidi ve offline
-/// izin süresi korunur.
+/// Kayıt yoksa `h` bilgileriyle oluşturulur (ad/tur boş kalmaz); sahip kilidi
+/// ve offline izin süresi korunur. Anahtar eşleşmesi toleranslıdır
+/// (büyük/küçük harf, UUID tireleri) ve yazılan anahtar `h.anahtar` biçimine
+/// normalize edilir → listede aynı hesabın iki kaydı oluşmaz.
 fn yerel_rol_dogrulama_yaz(h: &HesapKimlik, dogrulandi: bool, rol_yol: bool) {
     let liste = guvenlik::hesaplari_oku();
-    let Some(mut k) = liste.into_iter().find(|k| k.anahtar == h.anahtar) else {
-        return;
-    };
-    if k.dogrulandi == dogrulandi && k.rol_yol == rol_yol && k.kozmetik_serbest == dogrulandi {
+    let mevcut = liste
+        .into_iter()
+        .find(|k| hesap_yetki::anahtar_esit(&k.anahtar, &h.anahtar));
+    let mut k = mevcut.unwrap_or_else(|| guvenlik::HesapYetkiKayit {
+        anahtar: h.anahtar.clone(),
+        ad: h.ad.clone(),
+        tur: h.tur.clone(),
+        dogrulandi: false,
+        rol_yol: false,
+        kozmetik_serbest: false,
+        sahip_kilidi: false,
+        offline_izin_bitis: 0,
+        guncellendi: 0,
+    });
+    if k.anahtar == h.anahtar
+        && k.dogrulandi == dogrulandi
+        && k.rol_yol == rol_yol
+        && k.kozmetik_serbest == dogrulandi
+    {
         return;
     }
+    k.anahtar = h.anahtar.clone();
     k.dogrulandi = dogrulandi;
     k.rol_yol = rol_yol;
     k.kozmetik_serbest = dogrulandi;
@@ -200,10 +218,15 @@ pub async fn rol_kilidini_yokla(app: Option<&tauri::AppHandle>) {
 
     let rol_yol = v.get("rol_yol").and_then(|x| x.as_bool()).unwrap_or(false);
     let baglandi = v.get("baglandi").and_then(|x| x.as_bool()).unwrap_or(false);
+    let sifre_var = v.get("sifre_var").and_then(|x| x.as_bool()).unwrap_or(false);
     let once = hesap_yetki::yerel_yetki(&h.anahtar);
     // Orijinal isimle sifre dogrulandiysa hesap zaten dogrulanmistir; bot
-    // baglantisi tekrar aranmaz (rol sunucudan gelir).
-    let dogrulandi = orijinal_parola_dogrulandi(&h) || (once.dogrulandi && baglandi);
+    // baglantisi tekrar aranmaz (rol sunucudan gelir). Yerel kayıt bir kez
+    // doğrulandıysa API geçici olarak `baglandi=false` dönse bile düşürülmez
+    // (yapışkan): aksi hâlde oyunda ✕ geri gelir, kozmetik kapanır.
+    let orij_parola = orijinal_parola_dogrulandi(&h);
+    let dogrulandi =
+        orij_parola || once.dogrulandi || (baglandi && sifre_var);
     let rol_degisti = once.rol_yol != rol_yol;
     let dogrulama_degisti = once.dogrulandi != dogrulandi;
     if rol_degisti || dogrulama_degisti {
@@ -211,6 +234,11 @@ pub async fn rol_kilidini_yokla(app: Option<&tauri::AppHandle>) {
         // ve çevrimdışı fail-open kapısı bu kaydı okur; bayat "doğrulandı"
         // rol düşüşünde özel kozmetiği açık bırakırdı.
         yerel_rol_dogrulama_yaz(&h, dogrulandi, rol_yol);
+    }
+    if dogrulama_degisti {
+        // Kurulum bayrakları + açık oyuna canlı işaret (✕ anında kalkar).
+        guvenlik::aktif_hesap_yaz(&h.anahtar);
+        guvenlik::degisim_isareti_yaz("dogrulama", &h.anahtar);
     }
     let simdi = hesap_yetki::HesapYetki {
         anahtar: once.anahtar.clone(),
@@ -395,7 +423,14 @@ pub async fn cmd_guvenlik_durum(app: tauri::AppHandle) -> Result<serde_json::Val
     // YIKIMLient şifresini doğruladıysa hesap doğrulanmış sayılır; Discord
     // `/bagla` adımı tekrar istenmez (rol bilgisi orijinal ms hesaptan gelir).
     let orij_parola = hesap.as_ref().map(orijinal_parola_dogrulandi).unwrap_or(false);
-    let dogrulandi = orij_parola || (yerel.dogrulandi && baglandi);
+    // Gizli depodaki parola özeti/orijinal anahtar kanıtı da doğrulama sayılır:
+    // `hesaplar.json` kaydı bir noktada `false` yazılmış olsa bile hesap
+    // doğrulanmış kalır (yapışkan).
+    let kanit = hesap
+        .as_ref()
+        .map(|h| guvenlik::dogrulama_kaniti_var(&h.anahtar))
+        .unwrap_or(false);
+    let dogrulandi = orij_parola || yerel.dogrulandi || kanit || (baglandi && sifre_var);
     // Rol/doğrulama değiştiyse (verildi / kaldırıldı) yerel kaydı güncelle
     // (hesap_durumunu_uygula ve fail-open bu kaydı okur). API kapalıysa dokunma.
     if api_acik {
@@ -405,7 +440,7 @@ pub async fn cmd_guvenlik_durum(app: tauri::AppHandle) -> Result<serde_json::Val
             }
         }
     }
-    let etkin_baglandi = baglandi || orij_parola;
+    let etkin_baglandi = baglandi || orij_parola || dogrulandi;
     if !etkin_baglandi {
         neden = "baglanti_yok".into();
     } else if !dogrulandi {
@@ -500,7 +535,11 @@ pub async fn cmd_guvenlik_durum(app: tauri::AppHandle) -> Result<serde_json::Val
         "baglandi": etkin_baglandi,
         // İlk kez mi? Şifre yoksa launcher "giriş yap" değil "şifre oluştur"
         // adımını gösterir. API kapalıyken yerel kayıt esas alınır.
-        "sifre_var": if api_acik { sifre_var || orij_parola } else { yerel.dogrulandi || orij_parola },
+        "sifre_var": if api_acik {
+            sifre_var || orij_parola || dogrulandi
+        } else {
+            yerel.dogrulandi || orij_parola || kanit
+        },
         "dogrulandi": dogrulandi,
         "discord_ad": discord_ad,
         "neden": neden,

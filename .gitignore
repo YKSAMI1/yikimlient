@@ -20,3 +20,6 @@ src-tauri/resources/mods/*.jar
 Thumbs.db
 .idea/
 .vscode/
+
+# yerel yayin ciktilari (binary/notlar) - repoya girmez
+yayin/

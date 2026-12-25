@@ -379,7 +379,16 @@ pub fn oturum_yaz(
         "ad": ad,
         "oyuncu": oyuncu,
     });
-    std::fs::write(dizin.join("oturum.json"), format!("{govde}\n")).map_err(|e| e.to_string())
+    let metin = format!("{govde}\n");
+    let yol = dizin.join("oturum.json");
+    let gecici = dizin.join(format!("oturum.json.tmp-{}", std::process::id()));
+    // Atomik yaz: mod dosyayı aynı anda okuyabilir; yarım JSON asla görünmesin.
+    std::fs::write(&gecici, &metin).map_err(|e| e.to_string())?;
+    let _ = std::fs::remove_file(&yol);
+    std::fs::rename(&gecici, &yol).map_err(|e| {
+        let _ = std::fs::remove_file(&gecici);
+        e.to_string()
+    })
 }
 
 /// Oturum dosyasini sil (iletişim kapaliyken cagrilir).
@@ -663,10 +672,13 @@ pub async fn oturum_jetonu_iste_hesap(hesap: &crate::auth::Account) -> Result<(S
 /// dahil her kurulum kendi jetonunu anında görsün, 12 dakikalık döngüyü
 /// beklemesin). Adres kapalıysa/hesap yoksa sessizce geçer.
 pub async fn oturum_tazele_tek(inst: &crate::instances::Instance) -> Result<(), String> {
-    let oyuncu = crate::commands::secili_hesap().map(|h| h.uuid).unwrap_or_default();
-    let (jeton, bitis, ad) = oturum_jetonu_iste().await?;
+    // Seçili hesabı TEK kez oku: ayrı okumalar arasında hesap değişirse jeton
+    // bir hesaba, `oyuncu` alanı başka hesaba yazılırdı (mod uyumsuz sayıp
+    // tüm istekleri 401'e düşürür).
+    let hesap = crate::commands::secili_hesap().map_err(|_| "hesap yok".to_string())?;
+    let (jeton, bitis, ad) = oturum_jetonu_iste_hesap(&hesap).await?;
     let dizin = crate::curtain::state_dir(inst);
-    oturum_yaz(&dizin, &jeton, bitis, &ad, &oyuncu)
+    oturum_yaz(&dizin, &jeton, bitis, &ad, &hesap.uuid)
 }
 
 /// TEK kurulumun oturum jetonunu VERİLEN hesap için tazele — oyun içi hesap
@@ -703,7 +715,11 @@ pub async fn oturum_tazele() -> Result<String, String> {
     let secili = crate::commands::secili_hesap().ok();
     let hesap_id = secili.as_ref().map(|h| h.id.clone()).unwrap_or_default();
     let oyuncu = secili.as_ref().map(|h| h.uuid.clone()).unwrap_or_default();
-    let (jeton, bitis, ad) = oturum_jetonu_iste().await.map_err(|e| {
+    let jeton_sonucu = match secili.as_ref() {
+        Some(hesap) => oturum_jetonu_iste_hesap(hesap).await,
+        None => oturum_jetonu_iste().await,
+    };
+    let (jeton, bitis, ad) = jeton_sonucu.map_err(|e| {
         crate::core::yikim_log(format!("oturum_tazele: jeton alinamadi: {e}"));
         e
     })?;

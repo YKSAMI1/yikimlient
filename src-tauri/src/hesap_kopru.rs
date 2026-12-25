@@ -403,6 +403,7 @@ async fn degistir(inst_id: &str, id: &str, uuid: &str, istek_no: i64) -> Value {
         crate::commands::hesap_geversiz_kilma_temizle();
     }
 
+    let mut oturum_hatasi = String::new();
     if let Some(inst) = Instance::load(inst_id) {
         // Atölye yetkisi hesap adına/türüne bağlı → anında yeniden yaz.
         crate::curtain::write_atolye_yetki(&inst, &cfg, &acc.name, &acc.kind);
@@ -449,6 +450,9 @@ async fn degistir(inst_id: &str, id: &str, uuid: &str, istek_no: i64) -> Value {
             core::yikim_log(format!(
                 "yeni hesabın iletişim jetonu alınamadı ({e}) — eski oturum silindi"
             ));
+            // Hesap geçişi yine de tamam (`hata` boş kalır); jeton alınamadı
+            // bilgisi ayrı alanda taşınır ki mod kullanıcıya nedeni gösterebilsin.
+            oturum_hatasi = e;
         }
     } else {
         // kurulum kaydı yoksa (oyun çalışırken silinmiş olabilir) listeye yaz
@@ -463,6 +467,7 @@ async fn degistir(inst_id: &str, id: &str, uuid: &str, istek_no: i64) -> Value {
         "token": acc.access_token,
         "tip": acc.kind,
         "hata": "",
+        "oturum_hatasi": oturum_hatasi,
     })
 }
 
@@ -815,6 +820,10 @@ mod kopru_testleri {
 
         assert_eq!(cevap["id"], "acc-b", "cevap yeni hesabı döndürmeli");
         assert_eq!(cevap["hata"], "", "hata okumamalı: {cevap}");
+        assert!(
+            !cevap["oturum_hatasi"].as_str().unwrap_or("").is_empty(),
+            "jeton alınamadığında neden `oturum_hatasi` alanında dönmeli: {cevap}"
+        );
         // 1) launcher'ın kendi seçimi diske yazıldı
         assert_eq!(YikimConfig::load_or_default().last_selected_account, "acc-b");
         // 2) modun okuduğu liste: aktif = yeni hesap
