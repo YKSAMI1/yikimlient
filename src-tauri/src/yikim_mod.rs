@@ -193,6 +193,25 @@ fn installed_uygulama_jars(mods_dir: &Path) -> Vec<PathBuf> {
     out
 }
 
+/// Kurulumda YIKIM Config / YIKIM Compose jar'larının adları.
+/// Sabit adlı (`yikimconfig-1.21.11-fabric.jar`) jar'lar sürüm adı taşımadığı
+/// için içerik karşılaştırmalı kopyalama ayrıca gerekir; burada ise sürüm
+/// yükseltmesinde adı değişen (ör. farklı MC sürümüne geçen) eski arayüz
+/// kopyaları temizlik listesine girer.
+fn installed_arayuz_jars(mods_dir: &Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    if let Ok(rd) = mods_dir.read_dir() {
+        for e in rd.filter_map(|e| e.ok()) {
+            let n = e.file_name().to_string_lossy().to_lowercase();
+            let arayuz = n.starts_with("yikimconfig-") || n.starts_with("yikimcompose-");
+            if arayuz && n.ends_with(".jar") {
+                out.push(e.path());
+            }
+        }
+    }
+    out
+}
+
 /// fabric.mod.json `depends.minecraft` kısıtını hedef sürüme göre değerlendirir.
 /// Desteklenen biçimler: "*" / boş, "1.21.11", "~26.1", ">=1.21 <1.21.2",
 /// "<=...", ">...", "=...", virgül/boşlukla ayrılmış birden çok koşul.
@@ -461,6 +480,84 @@ pub fn install_from(embedded_dir: &Path, inst: &Instance) -> Result<bool, String
     install_from_dirs(&[embedded_dir.to_path_buf()], inst)
 }
 
+/// İki dosyanın içeriği birebir aynı mı? (boyut + bayt karşılaştırması)
+/// Okuma hatasında `false` döner: şüphede kalınca kopyalamak güncel sürümü
+/// garanti eder.
+fn ayni_icerik(src: &Path, dst: &Path) -> bool {
+    use std::io::Read;
+    let (Ok(a), Ok(b)) = (fs::metadata(src), fs::metadata(dst)) else {
+        return false;
+    };
+    if !a.is_file() || !b.is_file() || a.len() != b.len() {
+        return false;
+    }
+    let (Ok(mut fa), Ok(mut fb)) = (fs::File::open(src), fs::File::open(dst)) else {
+        return false;
+    };
+    let mut ba = [0u8; 64 * 1024];
+    let mut bb = [0u8; 64 * 1024];
+    loop {
+        let na = match fa.read(&mut ba) {
+            Ok(n) => n,
+            Err(_) => return false,
+        };
+        let nb = match fb.read(&mut bb) {
+            Ok(n) => n,
+            Err(_) => return false,
+        };
+        if na != nb || ba[..na] != bb[..nb] {
+            return false;
+        }
+        if na == 0 {
+            return true;
+        }
+    }
+}
+
+/// Jar'ı hedefe atomik kopyalar: `hedef.jar.yari` dosyasına yazıp rename eder.
+/// Aynı adlı hedefin içeriği zaten aynıysa hiç dokunmaz ve `false` döner.
+/// Aynı adla yeniden yayınlanan jar'lar (ör. `yikimconfig-1.21.11-fabric.jar`)
+/// eskiden `!dst.is_file()` yüzünden hiç güncellenmiyordu.
+fn atomik_kopyala(src: &Path, dst: &Path) -> Result<bool, String> {
+    if ayni_icerik(src, dst) {
+        return Ok(false);
+    }
+    let ad = dst
+        .file_name()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| "mod.jar".into());
+    let yari = dst.with_file_name(format!("{ad}.yari"));
+    let _ = fs::remove_file(&yari);
+    let beklenen = fs::metadata(src).map(|m| m.len()).unwrap_or(0);
+    let yazilan = match fs::copy(src, &yari) {
+        Ok(n) => n,
+        Err(e) => {
+            let _ = fs::remove_file(&yari);
+            return Err(format!("{ad} kopyalanamadı: {e}"));
+        }
+    };
+    if yazilan != beklenen {
+        let _ = fs::remove_file(&yari);
+        return Err(format!("{ad} eksik kopyalandı ({yazilan}/{beklenen} bayt)"));
+    }
+    if let Err(e) = fs::rename(&yari, dst) {
+        let _ = fs::remove_file(&yari);
+        return Err(format!("{ad} yerine konamadı: {e}"));
+    }
+    Ok(true)
+}
+
+/// Kurulumda hedef listesinde OLMAYAN eski YIKIM jar'ları.
+/// Çekirdek + Plus + eski OneConfig/PolyCompose + YIKIM Config/Compose.
+fn eski_jars(mods_dir: &Path, hedefler: &[&Path]) -> Vec<PathBuf> {
+    installed_yikim_jars(mods_dir)
+        .into_iter()
+        .chain(installed_uygulama_jars(mods_dir))
+        .chain(installed_arayuz_jars(mods_dir))
+        .filter(|p| !hedefler.iter().any(|h| *h == p.as_path()))
+        .collect()
+}
+
 fn install_from_dirs(dirs: &[PathBuf], inst: &Instance) -> Result<bool, String> {
     // ROZET: kurulumun kendi rozeti yoksa ana kopyadan doğrula.
     // (Eskiden rozet yalnızca çizim anındaki kurulumlara yazılıyordu →
@@ -507,17 +604,17 @@ fn install_from_dirs(dirs: &[PathBuf], inst: &Instance) -> Result<bool, String> 
     // kopya aynı anda durursa Fabric "duplicate mod id" ile oyunu açmaz).
     // Hedef sürüm zaten kurulu olsa bile eski kalıntı temizlenir: "aynı mod
     // iki jar'da" hatası bir daha çıkmasın.
-    let existing: Vec<PathBuf> = installed_yikim_jars(&mods_dir)
-        .into_iter()
-        .chain(installed_uygulama_jars(&mods_dir))
-        .filter(|p| {
-            let hedef_core = p == &target;
-            let hedef_plus = plus_target.as_ref().map(|t| t == p).unwrap_or(false);
-            let hedef_config = config_target.as_ref().map(|t| t == p).unwrap_or(false);
-            let hedef_compose = compose_target.as_ref().map(|t| t == p).unwrap_or(false);
-            !(hedef_core || hedef_plus || hedef_config || hedef_compose)
-        })
-        .collect();
+    let mut hedefler: Vec<&Path> = vec![target.as_path()];
+    if let Some(t) = plus_target.as_deref() {
+        hedefler.push(t);
+    }
+    if let Some(t) = config_target.as_deref() {
+        hedefler.push(t);
+    }
+    if let Some(t) = compose_target.as_deref() {
+        hedefler.push(t);
+    }
+    let existing = eski_jars(&mods_dir, &hedefler);
     for old in &existing {
         if let Err(e) = fs::remove_file(old) {
             // silinemeyen eski jar varsa güncellemeyi DENEME: eski sürümle devam
@@ -529,14 +626,15 @@ fn install_from_dirs(dirs: &[PathBuf], inst: &Instance) -> Result<bool, String> 
         }
     }
     let mut kopyalandi = false;
-    if !target.is_file() {
-        fs::copy(&jar, &target)
-            .map_err(|e| format!("YIKIM modu kopyalanamadı: {e}"))?;
+    // İçerik karşılaştırmalı atomik kopya: aynı adlı jar yeniden yayınlandıysa
+    // (ya da yarım kalmış eski kopya varsa) hedef tazelenir.
+    if atomik_kopyala(&jar, &target)
+        .map_err(|e| format!("YIKIM modu: {e}"))?
+    {
         kopyalandi = true;
     }
     if let (Some(src), Some(dst)) = (plus_jar.as_ref(), plus_target.as_ref()) {
-        if !dst.is_file() {
-            fs::copy(src, dst).map_err(|e| format!("YIKIM Plus kopyalanamadı: {e}"))?;
+        if atomik_kopyala(src, dst).map_err(|e| format!("YIKIM Plus: {e}"))? {
             core::yikim_log(format!(
                 "YIKIM Plus kuruldu: {}",
                 dst.file_name().unwrap_or_default().to_string_lossy()
@@ -547,8 +645,7 @@ fn install_from_dirs(dirs: &[PathBuf], inst: &Instance) -> Result<bool, String> 
     // YIKIM Config (ayarlar) ve YIKIM Compose (arayüz kitaplığı):
     // OneConfig/PolyCompose'in yerini alan markalı jar'lar.
     if let (Some(src), Some(dst)) = (config_jar.as_ref(), config_target.as_ref()) {
-        if !dst.is_file() {
-            fs::copy(src, dst).map_err(|e| format!("YIKIM Config kopyalanamadı: {e}"))?;
+        if atomik_kopyala(src, dst).map_err(|e| format!("YIKIM Config: {e}"))? {
             core::yikim_log(format!(
                 "YIKIM Config kuruldu: {}",
                 dst.file_name().unwrap_or_default().to_string_lossy()
@@ -557,8 +654,7 @@ fn install_from_dirs(dirs: &[PathBuf], inst: &Instance) -> Result<bool, String> 
         }
     }
     if let (Some(src), Some(dst)) = (compose_jar.as_ref(), compose_target.as_ref()) {
-        if !dst.is_file() {
-            fs::copy(src, dst).map_err(|e| format!("YIKIM Compose kopyalanamadı: {e}"))?;
+        if atomik_kopyala(src, dst).map_err(|e| format!("YIKIM Compose: {e}"))? {
             core::yikim_log(format!(
                 "YIKIM Compose kuruldu: {}",
                 dst.file_name().unwrap_or_default().to_string_lossy()
@@ -763,5 +859,74 @@ fn eski_uygulama_jar_tespiti() {
         assert!(std::fs::metadata(&dst).unwrap().len() > 100_000);
         let _ = std::fs::remove_dir_all(&tmp);
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn eski_arayuz_ve_mod_jarlari_hedef_disi_temizlenir() {
+        let tmp = std::env::temp_dir().join(format!("yikim-eski-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).unwrap();
+        let adlar = [
+            "yikimlient-1.39.59+1.21.11.jar",
+            "yikimlient-1.39.61+1.21.11.jar",
+            "yikimplus-1.38.74+1.21.11.jar",
+            "yikimplus-1.38.75+1.21.11.jar",
+            "yikimconfig-1.21.10-fabric.jar",
+            "yikimconfig-1.21.11-fabric.jar",
+            "yikimcompose-1.21.10-fabric.jar",
+            "yikimcompose-1.21.11-fabric.jar",
+            "OneConfig-1.21.11-fabric-1.10.4.jar",
+            "polycompose-1.21.11-fabric-3.1.2.jar",
+            "baska-mod.jar",
+        ];
+        for a in adlar {
+            std::fs::write(tmp.join(a), b"x").unwrap();
+        }
+        let core = tmp.join("yikimlient-1.39.61+1.21.11.jar");
+        let plus = tmp.join("yikimplus-1.38.75+1.21.11.jar");
+        let cfg = tmp.join("yikimconfig-1.21.11-fabric.jar");
+        let cmp = tmp.join("yikimcompose-1.21.11-fabric.jar");
+        let eski = eski_jars(&tmp, &[&core, &plus, &cfg, &cmp]);
+        let adlar: Vec<String> = eski
+            .iter()
+            .map(|p| p.file_name().unwrap().to_string_lossy().to_string())
+            .collect();
+        assert_eq!(adlar.len(), 6, "eski jar sayısı: {adlar:?}");
+        for beklenen in [
+            "yikimlient-1.39.59+1.21.11.jar",
+            "yikimplus-1.38.74+1.21.11.jar",
+            "yikimconfig-1.21.10-fabric.jar",
+            "yikimcompose-1.21.10-fabric.jar",
+            "OneConfig-1.21.11-fabric-1.10.4.jar",
+            "polycompose-1.21.11-fabric-3.1.2.jar",
+        ] {
+            assert!(adlar.iter().any(|a| a == beklenen), "{beklenen} eksik: {adlar:?}");
+        }
+        // Hedefler ve alakasız mod dokunulmaz.
+        for korunan in [&core, &plus, &cfg, &cmp, &tmp.join("baska-mod.jar")] {
+            assert!(!eski.iter().any(|p| p == korunan), "yanlışlıkla silinecek: {}", korunan.display());
+        }
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn ayni_adli_jar_icerik_degisince_atomik_guncellenir() {
+        let tmp = std::env::temp_dir().join(format!("yikim-atomik-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).unwrap();
+        let src = tmp.join("kaynak").join("yikimconfig-1.21.11-fabric.jar");
+        std::fs::create_dir_all(src.parent().unwrap()).unwrap();
+        std::fs::write(&src, b"eski-icerik").unwrap();
+        let dst = tmp.join("mods").join("yikimconfig-1.21.11-fabric.jar");
+        std::fs::create_dir_all(dst.parent().unwrap()).unwrap();
+        std::fs::write(&dst, b"eski-icerik").unwrap();
+        assert!(!atomik_kopyala(&src, &dst).unwrap(), "aynı içerikte kopyalanmamalı");
+        // Aynı ad, aynı boyut, farklı bayt: içerik karşılaştırması yakalamalı.
+        std::fs::write(&src, b"yeni-icerik").unwrap();
+        assert!(atomik_kopyala(&src, &dst).unwrap(), "değişen içerik kopyalanmalı");
+        assert_eq!(std::fs::read(&dst).unwrap(), b"yeni-icerik");
+        assert!(!atomik_kopyala(&src, &dst).unwrap(), "ikinci çağrı gereksiz kopyalamamalı");
+        assert!(!tmp.join("mods").join("yikimconfig-1.21.11-fabric.jar.yari").exists(), ".yari kalıntısı kalmamalı");
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }
