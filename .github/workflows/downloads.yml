@@ -18,6 +18,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -38,5 +40,5 @@ jobs:
             echo "degisiklik yok"
           else
             git commit -m "Indirme sayaci guncellendi"
-            git push
+            git push origin HEAD:main
           fi
