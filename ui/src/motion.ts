@@ -108,10 +108,13 @@ export function switchPress(btn: HTMLElement): void {
 /** Sayfa kapanışı — içerik kısa söner (navigasyon sürekli hissetmesin). */
 export function exitStage(root: HTMLElement, done: () => void): void {
   if (reducedMotion()) { done(); return; }
+  // overwrite: true — hızlı geçişte önceki çıkış tween'i kesilir; böylece eski
+  // tween'in onComplete'i (eski sayfa render'ı) ara sayfa olarak basılmaz.
   gsap.to(root, {
     autoAlpha: 0,
     duration: 0.12,
     ease: "power1.in",
+    overwrite: true,
     onComplete: () => {
       gsap.set(root, { clearProps: "all" });
       done();

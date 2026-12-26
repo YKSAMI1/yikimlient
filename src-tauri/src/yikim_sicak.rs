@@ -161,8 +161,39 @@ fn paket_gerekli(e: &SicakModEntry, surumler: &[String]) -> bool {
 fn hedef_surumler(hedef_mc: Option<&str>) -> Vec<String> {
     match hedef_mc {
         Some(mc) => vec![mc.to_string()],
-        None => Vec::new(),
+        // Acilista (hedef yok): mevcut kurulumlarin Minecraft surumleri.
+        // Eskiden bos liste donuyordu -> plus/config/compose paketleri acilista
+        // HIC indirilmiyor, oyuncu ancak paket acinca guncelleniyordu. Artik
+        // launcher acilirken her kurulu surum icin guncel paketler indirilir;
+        // boylece eski launcher'dan mod paketi acan oyuncu da guncel jar alir.
+        None => {
+            let ciftler = crate::instances::list()
+                .into_iter()
+                .map(|i| (i.mod_loader, i.mc_version));
+            hedef_surumleri_topla(ciftler)
+        }
     }
+}
+
+/// (loader, mc) ciftlerinden benzersiz hedef surum listesi (fabric + 1.21/26.x).
+fn hedef_surumleri_topla<I>(ciftler: I) -> Vec<String>
+where
+    I: IntoIterator<Item = (String, String)>,
+{
+    let mut out: Vec<String> = Vec::new();
+    for (loader, mc) in ciftler {
+        if loader != "fabric" {
+            continue;
+        }
+        if !(mc.starts_with("1.21") || mc.starts_with("26.")) {
+            continue;
+        }
+        if !out.iter().any(|s| s == &mc) {
+            out.push(mc);
+        }
+    }
+    out.sort();
+    out
 }
 
 fn manifest_yolu() -> PathBuf {
@@ -927,6 +958,24 @@ mod tests {
         assert!(daha_yeni((1, 12, 7), (1, 12, 6)));
         assert!(!daha_yeni((1, 12, 6), (1, 12, 6)));
         assert!(daha_yeni((1, 13, 0), (1, 12, 99)));
+    }
+
+    /// Acilista (hedef yok) hedef surumler kurulu fabric kurulumlardan gelir:
+    /// 1.21/26.x surumleri benzersiz ve sirali; diger loader/surumler haric.
+    #[test]
+    fn hedef_surumler_kurulumlardan_toplanir() {
+        let cift = |l: &str, m: &str| (l.to_string(), m.to_string());
+        let ciftler = vec![
+            cift("fabric", "1.21.11"),
+            cift("fabric", "1.21.11"),
+            cift("fabric", "1.21.5"),
+            cift("fabric", "26.2"),
+            cift("fabric", "1.20.4"),
+            cift("vanilla", "1.21.11"),
+            cift("forge", "1.21.1"),
+        ];
+        let sonuc = hedef_surumleri_topla(ciftler);
+        assert_eq!(sonuc, vec!["1.21.11", "1.21.5", "26.2"]);
     }
 
     /// Eski hata: aktif.json "0.5.13" diyor ama klasör silinmiş → launcher

@@ -383,11 +383,28 @@ pub fn oturum_yaz(
     let yol = dizin.join("oturum.json");
     let gecici = dizin.join(format!("oturum.json.tmp-{}", std::process::id()));
     // Atomik yaz: mod dosyayı aynı anda okuyabilir; yarım JSON asla görünmesin.
+    // Onceden once remove_file + rename yapiliyordu; o pencerede dosya hic
+    // yoktu ve mod "oturum yok" goruyordu. Windows'ta rename hedefi zaten
+    // atomik olarak degistirir; okuyucu anlik paylasim hatasi verirse kisa
+    // araliklarla yeniden denenir.
     std::fs::write(&gecici, &metin).map_err(|e| e.to_string())?;
+    let mut son_hata = String::new();
+    for deneme in 0..6 {
+        match std::fs::rename(&gecici, &yol) {
+            Ok(()) => return Ok(()),
+            Err(e) => {
+                son_hata = e.to_string();
+                if deneme < 5 {
+                    std::thread::sleep(std::time::Duration::from_millis(25));
+                }
+            }
+        }
+    }
+    // Son care: eski dosyayi kaldirip yeniden adlandir.
     let _ = std::fs::remove_file(&yol);
     std::fs::rename(&gecici, &yol).map_err(|e| {
         let _ = std::fs::remove_file(&gecici);
-        e.to_string()
+        format!("{son_hata}; {e}")
     })
 }
 

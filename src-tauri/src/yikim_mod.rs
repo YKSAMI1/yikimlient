@@ -18,6 +18,7 @@
 //! kurulur: eski OneConfig/PolyCompose jar'ları "duplicate mod id" olmaması
 //! için yükseltmede silinir.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -421,13 +422,21 @@ fn pick_plus_jar(mc_version: &str, embedded_dir: &Path) -> Option<PathBuf> {
 /// adı en büyük olan kazanır — deterministik seçim.
 fn pick_prefixed_jar_dirs(mc_version: &str, dirs: &[PathBuf], prefix: &str) -> Option<PathBuf> {
     let hedef = parse_version(mc_version)?;
-    let mut uyan: Vec<PathBuf> = Vec::new();
+    // Dosya adına göre tekilleştir: AYNI ad hem çevrimiçi havuzda hem gömülü
+    // yedekte bulunur. Dizin sırası havuz → gömülü olduğundan İLK görülen
+    // (havuz) korunur. Eski hata: hepsi toplanıp sabit sıralamayla `pop()`
+    // edildiğinde aynı adlı gömülü (ESKİ) jar seçiliyor, config/compose hiç
+    // güncellenmiyordu.
+    let mut uyan: BTreeMap<String, PathBuf> = BTreeMap::new();
     for dir in dirs {
         let Ok(rd) = dir.read_dir() else { continue };
         for e in rd.filter_map(|e| e.ok()) {
             let n = e.file_name().to_string_lossy().to_lowercase();
             if !n.starts_with(prefix) || !n.ends_with(".jar") {
                 continue;
+            }
+            if uyan.contains_key(&n) {
+                continue; // daha önceki dizin (havuz) kazanır
             }
             let Some(mc_s) = dosya_mc_surumu(&n, prefix).or_else(|| {
                 // "yikimconfig-1.21.11-fabric.jar": önek sonrası tire ile ayrılır
@@ -443,15 +452,10 @@ fn pick_prefixed_jar_dirs(mc_version: &str, dirs: &[PathBuf], prefix: &str) -> O
             if !jar_mc_kapsiyor(&e.path(), hedef) {
                 continue;
             }
-            uyan.push(e.path());
+            uyan.entry(n).or_insert_with(|| e.path());
         }
     }
-    uyan.sort_by_key(|p| {
-        p.file_name()
-            .map(|s| s.to_string_lossy().to_lowercase())
-            .unwrap_or_default()
-    });
-    uyan.pop()
+    uyan.into_values().last()
 }
 
 fn pick_prefixed_jar(mc_version: &str, embedded_dir: &Path, prefix: &str) -> Option<PathBuf> {
@@ -816,6 +820,31 @@ mod tests {
         assert!(pick_prefixed_jar("1.20.4", &d, "yikimconfig-").is_none());
         assert!(pick_prefixed_jar("1.20.4", &d, "yikimcompose-").is_none());
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// Ayni adli arayuz jari hem cevrimici havuzda hem gomulu yedekte varsa
+    /// HAVUZDAKI (dizin sirasinda ilk) secilir; gomulu eski kopya asla kazanmaz.
+    #[test]
+    fn ayni_adli_arayuz_jari_havuzdan_seciliyor() {
+        let kok = std::env::temp_dir().join(format!("yikim-havuz-sec-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&kok);
+        let havuz = kok.join("sicak");
+        let gomulu = kok.join("gomulu");
+        std::fs::create_dir_all(&havuz).unwrap();
+        std::fs::create_dir_all(&gomulu).unwrap();
+        std::fs::write(havuz.join("yikimconfig-1.21.11-fabric.jar"), b"yeni-havuz").unwrap();
+        std::fs::write(gomulu.join("yikimconfig-1.21.11-fabric.jar"), b"eski-gomulu").unwrap();
+        std::fs::write(havuz.join("yikimcompose-1.21.11-fabric.jar"), b"yeni-compose").unwrap();
+        std::fs::write(gomulu.join("yikimcompose-1.21.11-fabric.jar"), b"eski-compose").unwrap();
+
+        let sec = pick_prefixed_jar_dirs("1.21.11", &[havuz.clone(), gomulu.clone()], "yikimconfig-")
+            .expect("config jar yok");
+        assert_eq!(sec, havuz.join("yikimconfig-1.21.11-fabric.jar"));
+        let sec2 = pick_prefixed_jar_dirs("1.21.11", &[havuz.clone(), gomulu.clone()], "yikimcompose-")
+            .expect("compose jar yok");
+        assert_eq!(sec2, havuz.join("yikimcompose-1.21.11-fabric.jar"));
+        assert_eq!(std::fs::read(&sec).unwrap(), b"yeni-havuz");
+        let _ = std::fs::remove_dir_all(&kok);
     }
 
 /// Eski arayüz jar'ları (OneConfig-/polycompose-) temizlik listesine girer,

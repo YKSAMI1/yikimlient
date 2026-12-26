@@ -385,10 +385,14 @@ export const pages: Record<string, (root: HTMLElement) => void> = {};
 export const nav: { param?: string } = {};
 let activeNav = "home";
 export let currentPage = "home";
+// Navigasyon jetonu: hızlı geçişlerde (ör. Ayarlar → Paketler) önceki
+// exitStage callback'i geç gelip yanlış sayfayı basmasın.
+let navSeq = 0;
 
 export function navigate(page: string, param?: string): void {
   const root = $("#content");
   if (!root) return;
+  const seq = ++navSeq;
   currentPage = page;
   activeNav = page;
   nav.param = param;
@@ -397,6 +401,7 @@ export function navigate(page: string, param?: string): void {
   });
   // kısa çıkış sahnesi → temizle → çiz → giriş sahnesi
   exitStage(root, () => {
+    if (seq !== navSeq) return; // daha yeni bir geçiş başladı
     root.innerHTML = "";
     const fn = pages[page];
     if (fn) fn(root);

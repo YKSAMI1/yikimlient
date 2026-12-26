@@ -1419,12 +1419,23 @@ mod testler {
     fn varsayilan_pelerin_duz_kumas() {
         let img = image::load_from_memory(super::VARSAYILAN_PELERIN).unwrap().to_rgba8();
         assert_eq!(img.dimensions(), (64, 32));
-        assert_eq!(img.get_pixel(0, 1)[3], 0, "sag yan serit saydam");
-        assert_eq!(img.get_pixel(11, 1)[3], 0, "sol yan serit saydam");
-        assert_eq!(img.get_pixel(5, 0)[3], 0, "ust serit saydam");
-        assert_eq!(img.get_pixel(15, 0)[3], 0, "alt serit saydam");
+        // Yan/ust/alt seritler kenar rengiyle BOYALI olmali (kumasin boyalı
+        // yan yuzleri); eskiden saydammis gibi bos kaliyordu.
+        let kenar = [52u8, 54, 70, 255];
+        for y in 1..17u32 {
+            assert_eq!(img.get_pixel(0, y).0, kenar, "sol yan serit dolu (y={y})");
+            assert_eq!(img.get_pixel(11, y).0, kenar, "sag yan serit dolu (y={y})");
+        }
+        for x in 1..11u32 {
+            assert_eq!(img.get_pixel(x, 0).0, kenar, "ust serit dolu (x={x})");
+        }
+        for x in 11..21u32 {
+            assert_eq!(img.get_pixel(x, 0).0, kenar, "alt serit dolu (x={x})");
+        }
         assert!(img.get_pixel(5, 8)[3] > 0, "dis yuz dolu");
         assert!(img.get_pixel(16, 8)[3] > 0, "ic astar dolu");
+        // Maskedeki gorunen 6 bolgenin disi hala saydam.
+        assert_eq!(img.get_pixel(30, 10)[3], 0, "gorunmeyen alan saydam");
     }
 
     #[test]

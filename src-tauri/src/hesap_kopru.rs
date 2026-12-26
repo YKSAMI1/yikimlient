@@ -641,7 +641,7 @@ mod kopru_testleri {
             ad: ad.into(),
             tur: "cracked".into(),
             dogrulandi: true,
-            rol_yol: false,
+            rol_yol: true,
             kozmetik_serbest: true,
             sahip_kilidi: false,
             offline_izin_bitis: 0,
