@@ -1225,14 +1225,52 @@ async function sessizGuncelleme(): Promise<void> {
     const surum = String((update as any)?.version ?? "");
     toast(`Yeni sürüm bulundu${surum ? ` (v${surum})` : ""} — arka planda indiriliyor…`);
 
-    let yuzde = 0;
-    await update.download((event: any) => {
-      if (event.event === "Started") yuzde = 0;
-      else if (event.event === "Progress") yuzde = Math.min(99, yuzde + 1);
-      if (yuzde % 25 === 0) toast(`Güncelleme indiriliyor… %${yuzde}`);
-    });
+    // İndirme yarıda kesilirse (bağlantı hatası / 1 GB gibi büyük dosyada
+    // zaman aşımı) sessizce pes etme: temiz bir kontrolle en fazla 2 kez dene.
+    // İlerleme GERÇEK bayt oranından hesaplanır (eskiden her parçada +1
+    // sayıldığı için %75'te takılı görünüyordu).
+    let kurulacak = update;
+    let indirildi = false;
+    for (let deneme = 1; deneme <= 2 && !indirildi; deneme++) {
+      try {
+        if (deneme > 1) {
+          const yeni = await mod.check();
+          if (!yeni?.available) return;
+          kurulacak = yeni;
+        }
+        let gelen = 0;
+        let toplam = 0;
+        let sonEsik = -1;
+        await kurulacak.download((event: any) => {
+          if (event.event === "Started") {
+            gelen = 0;
+            toplam = Number(event.data?.contentLength ?? 0);
+            sonEsik = -1;
+          } else if (event.event === "Progress") {
+            gelen += Number(event.data?.chunkLength ?? 0);
+          } else if (event.event === "Finished") {
+            if (toplam > 0) gelen = toplam;
+          }
+          if (toplam > 0) {
+            const yuzde = Math.max(0, Math.min(100, Math.round((gelen / toplam) * 100)));
+            const esik = Math.floor(yuzde / 25) * 25;
+            if (esik > sonEsik && esik < 100) {
+              sonEsik = esik;
+              toast(`Güncelleme indiriliyor… %${yuzde}`);
+            }
+          }
+        });
+        indirildi = true;
+      } catch {
+        if (deneme < 2) await new Promise((r) => setTimeout(r, 3000));
+      }
+    }
+    if (!indirildi) {
+      toast("Güncelleme indirilemedi — sonraki açılışta tekrar denenecek", "err");
+      return;
+    }
     toast("Güncelleme kuruluyor — launcher yeniden başlıyor…");
-    await update.install();
+    await kurulacak.install();
     // NSIS kurulumu exe'yi değiştirir; çağıran (biz) kapanmalı. Oyun ayrı süreç
     // olduğu için kesintiye uğramaz.
     setTimeout(() => {
