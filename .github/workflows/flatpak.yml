@@ -4,12 +4,21 @@ name: Flatpak
 # AppImage'i release'ten indirir, icerigini acar ve .flatpak paketi uretip ayni
 # release'e ekler. Ayri is akisi: Flatpak derlemesi basarisiz olsa da AppImage,
 # .deb ve Windows kurulumu yayinda kalir.
+#
+# Elle tetikleme: Actions -> Flatpak -> Run workflow, tag alani dolu olmali
+# (ornek: v0.10.60). Boylece basarisiz bir Flatpak derlemesi yeni surum
+# cikarmadan yeniden calistirilabilir.
 
 on:
   push:
     tags:
       - "v*"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Yayin etiketi (ornek: v0.10.60)"
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -29,12 +38,16 @@ jobs:
           flatpak install --user -y --noninteractive flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08
 
       - name: Wait for release and download AppImage
-        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+          TETIK: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.tag != '' }}
         run: |
           set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
+          if [ "$TETIK" != "true" ]; then
+            echo "Tetik yok (ref: $GITHUB_REF) - atlaniyor"
+            exit 0
+          fi
           for i in $(seq 1 60); do
             if gh release view "$TAG" >/dev/null 2>&1 && \
                gh release view "$TAG" --json assets --jq '.assets[].name' | grep -q '\.AppImage$'; then
@@ -46,7 +59,7 @@ jobs:
           mkdir -p appimage
           gh release download "$TAG" --pattern '*.AppImage' --dir appimage --clobber
           ls -lh appimage
-          APPIMAGE_FILE="$(ls appimage/*.AppImage | head -n1)"
+          APPIMAGE_FILE="$(realpath "$(ls appimage/*.AppImage | head -n1)")"
           chmod +x "$APPIMAGE_FILE"
           cd flatpak
           rm -rf appdir squashfs-root
@@ -55,21 +68,25 @@ jobs:
           test -x appdir/usr/bin/yikimlient || (echo "usr/bin/yikimlient yok" && ls -la appdir/usr/bin && exit 1)
 
       - name: Build Flatpak bundle
-        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+          TETIK: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.tag != '' }}
         run: |
           set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
+          if [ "$TETIK" != "true" ]; then echo "Tetik yok - atlaniyor"; exit 0; fi
           V="${TAG#v}"
           flatpak-builder --user --force-clean --repo=flatpak/repo flatpak/build-dir flatpak/com.yikimlient.app.yml
           flatpak build-bundle flatpak/repo "YIKIMLient_${V}_x86_64.flatpak" com.yikimlient.app
           ls -lh "YIKIMLient_${V}_x86_64.flatpak"
 
       - name: Upload Flatpak bundle to release
-        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+          TETIK: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.tag != '' }}
         run: |
           set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
+          if [ "$TETIK" != "true" ]; then echo "Tetik yok - atlaniyor"; exit 0; fi
           V="${TAG#v}"
           gh release upload "$TAG" "YIKIMLient_${V}_x86_64.flatpak" --clobber
