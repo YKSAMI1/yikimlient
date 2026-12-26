@@ -184,29 +184,95 @@ fn pelerin_ic_astar_doldur(pafta: &mut image::RgbaImage, olcek: u32) {
     }
 }
 
+/// Pelerinin yan/ust/alt seritleri tamamen bos mu? (64x32 izgarasinda)
+fn pelerin_seritler_bos(pafta: &image::RgbaImage, olcek: u32) -> bool {
+    let (g, y) = (pafta.width(), pafta.height());
+    let bolgeler = [(0u32, 1u32, 1u32, 17u32), (11, 1, 12, 17), (1, 0, 11, 1), (11, 0, 21, 1)];
+    for (x1, y1, x2, y2) in bolgeler {
+        for py in (y1 * olcek)..(y2 * olcek).min(y) {
+            for px in (x1 * olcek)..(x2 * olcek).min(g) {
+                if pafta.get_pixel(px, py)[3] > 8 {
+                    return false;
+                }
+            }
+        }
+    }
+    true
+}
+
+/// Pelerin seritleri bos ise dis yuzun kenar piksellerini yan/ust/alt
+/// seritlere kopyala (UI `kenarlariDoldur` / `hdPafta` ile ayni esleme).
+/// Kullanicinin kendi doldurdugu seritlere DOKUNULMAZ.
+fn pelerin_serit_doldur(pafta: &mut image::RgbaImage, olcek: u32) {
+    let (g, y) = (pafta.width(), pafta.height());
+    if olcek < 1 || g < 21 * olcek || y < 17 * olcek {
+        return;
+    }
+    if !pelerin_seritler_bos(pafta, olcek) {
+        return;
+    }
+    let kaynak = pafta.clone();
+    let o = olcek;
+    // Sol/sag yan seritler (1 piksel genislik)
+    for dy in 0..16 * o {
+        for px in 0..o {
+            let sol = *kaynak.get_pixel(1 * o + px, 1 * o + dy);
+            let sag = *kaynak.get_pixel(10 * o + px, 1 * o + dy);
+            pafta.put_pixel(0 * o + px, 1 * o + dy, sol);
+            pafta.put_pixel(11 * o + px, 1 * o + dy, sag);
+        }
+    }
+    // Ust/alt seritler (1 piksel yukseklik)
+    for dx in 0..10 * o {
+        for py in 0..o {
+            let ust = *kaynak.get_pixel(1 * o + dx, 1 * o + py);
+            let alt = *kaynak.get_pixel(1 * o + dx, 16 * o + py);
+            pafta.put_pixel(1 * o + dx, 0 * o + py, ust);
+            pafta.put_pixel(11 * o + dx, 0 * o + py, alt);
+        }
+    }
+}
+
 /// HER COZUNURLUKTEKI PNG'yi (HD fotograf dahil) oyunda gorunen bolgeye
 /// maskelele: disinda kalan her piksel saydamlanir.
 ///
 /// Kullanici istigi: pelerinin 6 yuzu (dis + ic astar + yan/ust/alt seritler)
 /// korunur; yalniz bu 6 bolgenin disindaki kullanilmayan alanlar saydamlanir.
-pub fn pnl_maskele(png: &[u8], tur: &str) -> Option<Vec<u8>> {
+/// `duz` true ise (fotograftan "duz dikdortgen" modu) yalniz dis yuz korunur.
+pub fn pnl_maskele_duz(png: &[u8], tur: &str, duz: bool) -> Option<Vec<u8>> {
     let mut pafta = image::load_from_memory(png).ok()?.to_rgba8();
     let (g, y) = (pafta.width(), pafta.height());
     let olcek = (g / DOKU_G).min(y / DOKU_Y);
     if olcek < 1 {
         return None; // 64x32'den kucuk: maskeleme anlamsiz
     }
-    if tur != "kanat" {
-        // Ic astar bos birakilmis (eski maskeleme / duz dikdortgen) ise dis
-        // yuzun aynasini doldur ki pelerinin ici de gorunsun.
-        pelerin_ic_astar_doldur(&mut pafta, olcek);
+    if duz {
+        let bolgeler = if tur == "kanat" {
+            vec![(36u32, 2u32, 46u32, 22u32)]
+        } else {
+            vec![(1u32, 1u32, 11u32, 17u32)]
+        };
+        disarini_saydamla(&mut pafta, &bolgeler, olcek);
+    } else {
+        if tur != "kanat" {
+            // Ic astar bos birakilmis (eski maskeleme / duz dikdortgen) ise dis
+            // yuzun aynasini doldur ki pelerinin ici de gorunsun.
+            pelerin_ic_astar_doldur(&mut pafta, olcek);
+            // Yan/ust/alt seritler de bos ise dis yuzun kenarlarindan doldur.
+            pelerin_serit_doldur(&mut pafta, olcek);
+        }
+        disarini_saydamla(&mut pafta, gorunen_bolgeler(tur), olcek);
     }
-    disarini_saydamla(&mut pafta, gorunen_bolgeler(tur), olcek);
     let mut cikti: Vec<u8> = Vec::new();
     image::codecs::png::PngEncoder::new(&mut cikti)
         .write_image(pafta.as_raw(), g, y, image::ExtendedColorType::Rgba8)
         .ok()?;
     Some(cikti)
+}
+
+/// Geriye uyumlu sarmalayici: duz olmayan (normal) maskeleme.
+pub fn pnl_maskele(png: &[u8], tur: &str) -> Option<Vec<u8>> {
+    pnl_maskele_duz(png, tur, false)
 }
 
 /// 64x32 renk listesini PNG'ye cevir ve oyunda GORUNMEYEN alanlari maskelele.

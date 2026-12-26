@@ -310,6 +310,7 @@ function modernHome(root: HTMLElement): void {
           ? "Oyun açık — pencereyi kapatmak launcher'ı küçültür."
           : "Sağ Shift: oyun içi menü · Sağ Ctrl: HUD"}</span>
         <span class="md-grow"></span>
+        <span class="md-meta" title="Benzersiz kurulum sayısı">Topluluk: <b id="cs-downloads">…</b></span>
         <span class="md-meta">${state.instances.length} kurulum</span>
         <span class="md-meta">RAM <b>${sel ? `${(sel.ram_mb / 1024).toFixed(1)} GB` : "—"}</b></span>
         <span class="md-meta" id="md-ver">v?</span>
@@ -329,6 +330,7 @@ function modernHome(root: HTMLElement): void {
   } catch { /* sessiz */ }
 
   wireModern(root);
+  modernTopluluk(root);
   void baslatVitrin(root, acc);
 }
 
@@ -533,7 +535,7 @@ export function renderHome(root: HTMLElement): void {
       <div class="community-stats" id="community-stats">
         <div class="card hover community-card">
           <div class="cs-val" id="cs-downloads">…</div>
-          <div class="cs-label">İndirilme</div>
+          <div class="cs-label">Kurulum</div>
         </div>
         <div class="card hover community-card">
           <div class="cs-val" id="cs-stars">…</div>
@@ -586,6 +588,17 @@ export function renderHome(root: HTMLElement): void {
   loadHomeNews();
   loadCommunityStats(root);
   void baslatVitrin(root, acc);
+}
+
+/** Modern ana sayfadaki topluluk/kurulum sayacını tazele. */
+function modernTopluluk(root: HTMLElement): void {
+  void invoke("cmd_get_community_stats").then((stats: any) => {
+    const el = root.querySelector("#cs-downloads");
+    if (el) el.textContent = (stats?.downloads || 0).toLocaleString("tr-TR");
+  }).catch(() => {
+    const el = root.querySelector("#cs-downloads");
+    if (el) el.textContent = "—";
+  });
 }
 
 /** Karakter vitrinini başlat: skin + emote paketleri sahneye bağlanır. */

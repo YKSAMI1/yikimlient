@@ -1,16 +1,17 @@
 /* ============================================================
-   İLK AÇILIŞ REHBERİ (yürüyen tur).
-   Bu güncellemeden sonra herkeste BİR KEZ açılır:
-   · her sekmeyi sırayla gösterir (sayfa gerçekten değişir)
-   · tıklayınca ışık hücresi (spotlight) animasyonla kayar (GSAP)
-   · "Atla" ya da tur bitince bir daha sorulmaz (guided_tour_done)
+   MODERN İLK KURULUM TURU (yürüyen rehber).
+   Yalnızca ilk kurulumda (hesap ve kurulum yokken) BİR KEZ açılır:
+   · modern düzeni (üst sekme şeridi, sahne, sağ kurulum kartı,
+     alt durum çubuğu) adım adım gösterir
+   · tıklayınca ışık hücresi (spotlight) GSAP ile kayar
+   · "Atla" ya da tur bitince bir daha sorulmaz (modern_tur_done)
    ============================================================ */
 import { gsap } from "gsap";
 import { invoke, navigate, refreshState, state } from "./main";
 
 interface TourStep {
   page: string;
-  /** Rehber hedefi — her zaman rail'de (shell'de) yaşar, asla kaybolmaz. */
+  /** Rehber hedefi — modern düzende de her zaman var olan öğeler. */
   sel: string | null;
   title: string;
   text: string;
@@ -20,21 +21,36 @@ const STEPS: TourStep[] = [
   {
     page: "home", sel: null,
     title: "YIKIMLient'e hoş geldin",
-    text: "60 saniyede öğrenelim — İleri'ye tıkladıkça her sekme animasyonla gösterilecek.",
+    text: "Yeni modern düzenin kısa turu: 60 saniyede her yeri görelim. İleri'ye tıkladıkça hedefler sırayla ışıkla gösterilecek.",
   },
   {
-    page: "home", sel: '.rail-item[data-page="home"]',
-    title: "Ana Sayfa",
-    text: "Kurulumunu seç, Oyna'ya bas — saniyeler içinde oyundasın. Sınırsız FPS ve Agresif ayarlar otomatik hazırdır.",
+    page: "home", sel: ".rail",
+    title: "Üst sekme şeridi",
+    text: "Gezinme artık yukarıda: Ana Sayfa, Paketler, Modlar (Keşfet), Haberler, Kozmetik ve Ayarlar. Her zaman tek tık uzağında.",
+  },
+  {
+    page: "home", sel: ".md-stage-head",
+    title: "Canlı sahne ve hesabın",
+    text: "Karakterin modern piksel sahnesinde durur. 'Sahneyi değiştir' ile manzarayı değiştirebilir, emote'larını izleyebilirsin.",
+  },
+  {
+    page: "home", sel: ".md-card",
+    title: "Kurulum kartı ve OYNA",
+    text: "Seçili kurulumun burada durur: bellek, mod seti, son oyun. İlk kurulumun yoksa 'Kurulum Oluştur' ile saniyeler içinde başla; OYNA'ya basınca Java dahil gerisini biz hallederiz.",
+  },
+  {
+    page: "home", sel: ".md-status",
+    title: "Alt durum çubuğu",
+    text: "Solda hesap, ortada durum ve ipucu: oyun içinde Sağ Shift menüyü, Sağ Ctrl HUD'u açar. Sağda sürüm ve RAM bilgisi görünür.",
   },
   {
     page: "instances", sel: '.rail-item[data-page="instances"]',
     title: "Paketler",
-    text: "Kurulumlarını yönettiğin yer: modlar, dünyalar, doku & shader'lar. Bonus: dosyayı bu ekrana sürükleyip bırak — mod, paket, dünya, hepsi otomatik kurulur.",
+    text: "Kurulumlarını yönettiğin yer: modlar, dünyalar, doku ve shader'lar. Bonus: dosyayı bu ekrana sürükleyip bırak — mod, paket, dünya otomatik kurulur.",
   },
   {
     page: "explore", sel: '.rail-item[data-page="explore"]',
-    title: "Keşfet",
+    title: "Modlar (Keşfet)",
     text: "Modrinth & CurseForge içinde arama: mod, mod paketi, doku, shader, dünya — tek tıkla seçili kuruluma iner.",
   },
   {
@@ -43,19 +59,24 @@ const STEPS: TourStep[] = [
     text: "YIKIMLient duyuruları ve Minecraft haberleri burada.",
   },
   {
-    page: "settings", sel: '.rail-item[data-page="settings"]',
-    title: "Ayarlar",
-    text: "Görsel dünyalar (5 tema!), hesap doğrulama, Java profilleri (Agresif FPS dahil), RAM — hepsi burada.",
+    page: "kozmetik", sel: '.rail-item[data-page="kozmetik"]',
+    title: "Kozmetikler",
+    text: "Kendi pelerin ve elitranı çiz; HD fotoğraftan da üretebilirsin. Çizimin hesabına bağlıdır ve aynı sunucudaki YIKIMLient oyuncularında görünür.",
   },
   {
-    page: "kozmetik", sel: '.rail-item[data-page="kozmetik"]',
-    title: "Kozmetikler — hesabına bağlı çizim izni",
-    text: "Launcher'da giriş yaptığın hesap doğruludur; hesabının çizme izni açıkken kendi pelerinini ve elıtranı burada çizebilirsin. Çizme izni hesabına bağlıdır: izin kapanırsa tasarımın bilgisayarında kalır ve görünümün varsayılan YIKIM pelerinine döner; izin geri gelince aynı tasarım otomatik olarak döner.",
+    page: "settings", sel: '.rail-item[data-page="settings"]',
+    title: "Ayarlar",
+    text: "Görsel dünyalar (Modern varsayılan; 6 dünya!), hesap doğrulama, Java profilleri (Agresif FPS dahil), RAM ve daha fazlası burada.",
+  },
+  {
+    page: "home", sel: "#md-acc",
+    title: "Hesap ve giriş",
+    text: "Alt çubuktaki hesap düğmesinden Microsoft hesabıyla giriş yapabilir ya da çevrimdışı (cracked) hesap ekleyebilirsin; tüm özellikler her hesap türünde açıktır.",
   },
   {
     page: "home", sel: null,
     title: "Hazırsın!",
-    text: "İyi oyunlar — YIKIM hep HIZ. Bu rehber artık gösterilmeyecek.",
+    text: "İyi oyunlar — YIKIM hep HIZ. Bu tur bir daha gösterilmeyecek; istediğin an Ayarlar'dan temayı değiştirebilirsin.",
   },
 ];
 
@@ -129,9 +150,23 @@ function drawStep(root: HTMLElement, index: number): void {
     { y: 0, autoAlpha: 1, duration: 0.38, ease: "power3.out", clearProps: "transform" });
 }
 
-/** config.guided_tour_done false ise turu oynat; bitince bayrağı kaydet. */
+async function kaydet(): Promise<void> {
+  try {
+    state.config = { ...state.config, modern_tur_done: true };
+    await invoke("cmd_save_settings", { config: state.config });
+    await refreshState();
+  } catch { /* bayrak kaydedilemezse sonraki açılışta tekrar sorulur — zararsız */ }
+}
+
+/** İlk kurulumda (hesap ve kurulum yoksa) modern turu bir kez oynat. */
 export function maybeStartTour(): void {
-  if (active || state.config?.guided_tour_done) return;
+  if (active || state.config?.modern_tur_done) return;
+  const bos = state.accounts.length === 0 && state.instances.length === 0;
+  if (!bos) {
+    // Mevcut kullanıcıya tur gösterme; bayrağı sessizce kapat.
+    void kaydet();
+    return;
+  }
 
   const root = document.createElement("div");
   root.className = "yikim-tour";
@@ -155,11 +190,7 @@ export function maybeStartTour(): void {
     active = null;
     document.removeEventListener("keydown", onKey);
     navigate("home");
-    try {
-      state.config = { ...state.config, guided_tour_done: true };
-      await invoke("cmd_save_settings", { config: state.config });
-      await refreshState();
-    } catch { /* bayrak kaydedilemezse sonraki açılışta tekrar sorulur — zararsız */ }
+    await kaydet();
   };
   const next = (): void => {
     index += 1;

@@ -696,7 +696,7 @@ async function tabMods(content: HTMLElement, inst: any): Promise<void> {
   void (async () => {
     const logo = await zamanAsimi(
       invoke("cmd_resolve_mod_icons", { filenames: mods.map((m) => m.filename) }) as Promise<Record<string, string>>,
-      8000,
+      20000,
     );
     if (logo && Object.keys(logo).length) {
       icons = logo;

@@ -34,9 +34,9 @@ const WORLDS = [
   },
 ];
 
-/** Kaldırılan dünyalar eski config'lerde kalmış olabilir → sahne'ye düşür. */
+/** Kaldırılan dünyalar eski config'lerde kalmış olabilir → modern'e düşür. */
 const KALDIRILAN: Record<string, string> = {
-  pano: "sahne", standart: "sahne", oda: "sahne", kumas: "afis", perde: "sahne", buz: "rihtim", skala: "sira",
+  pano: "modern", standart: "modern", oda: "modern", kumas: "modern", perde: "modern", buz: "modern", skala: "modern",
 };
 
 /// Dünyanın mini önizlemesi: kendi paletiyle pano + 3 hat + lambalar
@@ -117,8 +117,8 @@ export function renderSettings(root: HTMLElement): void {
   // DİKKAT: refreshState() state.config'i YENİ nesneyle değiştirir; save() sonrası
   // ölü nesneye yazmamak için cfg her kayıttan sonra tazelenir (save() içinde).
   let cfg = state.config;
-  // eski tema değerlerini yaşayan beş dünyaya eşle
-  const legacy: Record<string, string> = { dark: "sahne", neon: "sahne", light: "afis", orange: "sahne", anons: "sahne", ...KALDIRILAN };
+  // eski tema değerlerini yaşayan dünyalara eşle (varsayılan: modern)
+  const legacy: Record<string, string> = { dark: "modern", neon: "modern", light: "modern", orange: "modern", anons: "modern", ...KALDIRILAN };
   const activeTheme = legacy[cfg.theme] ?? cfg.theme;
   const ozel = (cfg.tema_ozel || {})[activeTheme] || {};
   const dTop = WORLDS.find((w) => w.id === activeTheme) || WORLDS[0];

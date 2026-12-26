@@ -406,8 +406,9 @@ pub async fn resolve_mod_icon_urls(filenames: &[String]) -> std::collections::Ha
                 else if low.contains("neoforge") { Some("neoforge") }
                 else { None };
             let mut icon: Option<String> = None;
-            if low.starts_with("yikimlient-") {
-                // YIKIM çekirdeği — Modrinth'te yok; kendi işaretimiz (ağ çağrısı harcamayalım)
+            if low.starts_with("yikimlient-") || low.starts_with("yikimplus-") {
+                // YIKIM çekirdeği + Plus — Modrinth'te yok; kendi işaretimiz
+                // (ağ çağrısı harcamayalım, yanlış moda düşmesin).
                 icon = Some(crate::yikim_mod::YIKIM_ICON_DATA_URI.to_string());
             } else if let Some(slug) = guess_slug_from_filename(&f) {
                 if let Some(u) = modrinth_icon_for(&slug).await { icon = Some(u); }

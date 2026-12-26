@@ -16,7 +16,6 @@ import { registerPages } from "./pages";
 import { bildirimAcKapa, bildirimEkle, bildirimKutuBaslat, bildirimZilIlkDurum } from "./bildirim";
 import { startDropWatcher } from "./drop";
 import { maybeStartTour } from "./tour";
-import { maybeStartOnboarding } from "./onboarding";
 import {
   guvenlikCanliDinleyici,
   guvenlikOzetYukle,
@@ -126,9 +125,9 @@ export function applyWorld(): void {
   if (!state.config) return;
   const t = state.config.theme as string;
   const root = document.documentElement;
-  const legacy: Record<string, string> = { dark: "standart", neon: "pano", light: "pano", orange: "sahne", anons: "pano" };
-  // "custom" eski bir değer: pano dünyasında yaşar; bilinmeyen/ayboş → sahne (varsayılan)
-  const world = t === "custom" ? "pano" : (legacy[t] ?? t) || "sahne";
+  const legacy: Record<string, string> = { dark: "modern", neon: "modern", light: "modern", orange: "modern", anons: "modern", pano: "modern", standart: "modern", oda: "modern", kumas: "modern", perde: "modern", buz: "modern", skala: "modern" };
+  // "custom" eski bir değer: modern dünyada yaşar; bilinmeyen/boş → modern (varsayılan)
+  const world = t === "custom" ? "modern" : (legacy[t] ?? t) || "modern";
 
   // Dünya başına özelleştirme: her temanın kendi vurgu rengi + köşesi olabilir.
   // (Eski global custom_accent yalnız "sahne" için geriye dönük yedek olarak kalır.)
@@ -1034,20 +1033,6 @@ listen("yikim:yetki", () => {
 });
 
 // ---------- Başlangıç ----------
-/** Varsayılan tema zaten "sahne" (config.rs) — ilk kurulumda ek seçim isteme.
- *  Kullanıcı istediği zaman Ayarlar → Görsel Dünya kartlarından değiştirebilir. */
-function maybeModernSecim(): void {
-  // Tek seferlik işaret: sadece yerel depoda işaretle, modal GÖSTERME.
-  // Varsayılan "sahne" teması config.rs'de tanımlandı.
-  try {
-    if ((window as any).__MOCK_AYAR__) return;
-    if (localStorage.getItem("yikim-modern-secim")) return;
-    localStorage.setItem("yikim-modern-secim", "1");
-  } catch {
-    return;
-  }
-}
-
 export async function boot(): Promise<void> {
   try {
     // Kabuk ÖNCE çizilir: pencere ilk karede dolu görünür, durum okuması
@@ -1056,7 +1041,6 @@ export async function boot(): Promise<void> {
     await refreshState();
     registerPages();
     navigate("home");
-    maybeModernSecim();
     // İzin/doğrulama yoklaması: çizme izni düşünce kozmetikler ANINDA
     // kilitlenir (launcher + oyun), yeniden başlatma gerekmez.
     rolYoklamayiBaslat();
@@ -1065,9 +1049,9 @@ export async function boot(): Promise<void> {
     // ANINDA güncellenir (menü değiştirmeye gerek yok). Kota yakmaz:
     // yalnızca gerçek bir işlem olduğunda tetiklenir.
     guvenlikCanliDinleyici();
-    // Sürükle-bırak + ilk kurulum sihirbazı + (o oynanmadıysa) rehber tur
+    // Sürükle-bırak + ilk kurulumda modern tema rehber turu (bir kez)
     startDropWatcher();
-    if (!maybeStartOnboarding()) maybeStartTour();
+    maybeStartTour();
     // Otomatik güncelleme (v0.8.2): açılışta SESSİZ — güncelleme varsa kullanıcıya
     // sorulmaz, arka planda indirilip kurulur ve launcher kendini yeniden başlatır.
     // Linux .deb/.rpm kurulumlarında bu yapılamaz (paket yöneticisi izin ister) →

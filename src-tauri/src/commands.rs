@@ -825,7 +825,7 @@ pub async fn cmd_kozmetik_fotograf(
     let (hesap_anahtari, _tur) = kozmetik_cizim_kapisi()?;
     let hesap = selected_account().map_err(|_| "hesap yok")?;
     let katalog_anahtari = crate::skins::hesap_anahtari(&hesap);
-    let _duz = duz.unwrap_or(false);
+    let duz = duz.unwrap_or(false);
     let ad = match tur.as_str() {
         "pelerin" => "pelerin.png",
         "kanat" | "elitra" => "elytra.png",
@@ -840,7 +840,7 @@ pub async fn cmd_kozmetik_fotograf(
         // Pelerin: yalnız oyunda ARKADAN görünen yüzler yazılır — iç astar
         // (gövdeye bakan yüz) ve boş alan saydamlanır. Kullanıcı isteği:
         // "tüm pelerinler için dışta kalan / F5'te gördüğümüz kısım görünsün".
-        crate::kozmetik::pnl_maskele(&ham, "pelerin").unwrap_or(ham)
+        crate::kozmetik::pnl_maskele_duz(&ham, "pelerin", duz).unwrap_or(ham)
     };
     // BOYUT SINIRI: Worker dokuyu 600 KB (base64 ~690.000 karakter) ile
     // sinirlar; asildiginda 400 "doku cok buyuk" doner ve MODUN kendi yayini
@@ -2271,8 +2271,12 @@ pub async fn cmd_clear_scene_image() -> Result<YikimConfig, String> {
     Ok(cfg)
 }
 
-/// Paket logosunu (URL) kurulum klasörüne media/icon.png olarak indir (256px).
-async fn download_pack_icon(url: &str, inst_dir: &std::path::Path) -> Result<String, String> {
+/// Paket logosunu (URL) kurulum klasörüne media/icon.png (256px) olarak indir;
+/// ayrıca kart kapağı media/cover.png (960px) üretir. (ikon yolu, kapak yolu) döner.
+async fn download_pack_icon(
+    url: &str,
+    inst_dir: &std::path::Path,
+) -> Result<(String, String), String> {
     let resp = crate::core::http_client()
         .get(url)
         .send()
@@ -2282,15 +2286,28 @@ async fn download_pack_icon(url: &str, inst_dir: &std::path::Path) -> Result<Str
         .map_err(|e| e.to_string())?;
     let bytes = resp.bytes().await.map_err(|e| e.to_string())?;
     let img = image::load_from_memory(&bytes).map_err(|e| e.to_string())?;
-    let img = if img.width().max(img.height()) > 256 {
+    let media = core::ensure_subdir(inst_dir, "media");
+    let ikon = if img.width().max(img.height()) > 256 {
         img.resize(256, 256, image::imageops::FilterType::Lanczos3)
+    } else {
+        img.clone()
+    };
+    let icon_dest = media.join("icon.png");
+    ikon.save_with_format(&icon_dest, image::ImageFormat::Png)
+        .map_err(|e| e.to_string())?;
+    // Kapak: kart arka planı için daha büyük kopya (küçük ikon bulanık kalmasın).
+    let kapak = if img.width().max(img.height()) > 960 {
+        img.resize(960, 960, image::imageops::FilterType::Lanczos3)
     } else {
         img
     };
-    let dest = core::ensure_subdir(inst_dir, "media").join("icon.png");
-    img.save_with_format(&dest, image::ImageFormat::Png)
+    let cover_dest = media.join("cover.png");
+    kapak.save_with_format(&cover_dest, image::ImageFormat::Png)
         .map_err(|e| e.to_string())?;
-    Ok(dest.to_string_lossy().to_string())
+    Ok((
+        icon_dest.to_string_lossy().to_string(),
+        cover_dest.to_string_lossy().to_string(),
+    ))
 }
 
 /// Görseli hedefe kopyala; jpg/png dışıysa PNG'ye çevir, max_side üstü yeniden boyutlandır.
@@ -3173,7 +3190,12 @@ pub async fn cmd_install_pack_files(
     // paket logosunu media/icon.png'ye indir (aranabilirse)
     if let Some(url) = icon_url.as_deref().filter(|s| !s.is_empty()) {
         match download_pack_icon(url, &inst.dir()).await {
-            Ok(p) => { inst.icon = p; }
+            Ok((p, kapak)) => {
+                inst.icon = p;
+                if inst.cover.is_none() {
+                    inst.cover = Some(kapak);
+                }
+            }
             Err(e) => core::yikim_log(format!("paket ikonu indirilemedi: {e}")),
         }
     }
@@ -4287,61 +4309,75 @@ pub struct CommunityStats {
     pub stars: u64,
 }
 
-/// Topluluk istatistikleri: GitHub Releases indirilme sayısı + yıldız.
-/// 5 dakika cache'li — her açılışta GitHub API'sini boşuna yormayalım.
+/// Topluluk istatistikleri: BENZERSİZ kurulum sayısı (Worker sayacı) + GitHub
+/// yıldızı. GitHub release asset indirme sayısı kullanılmaz (her güncelleme
+/// indirmesi sayıyı şişiriyordu). 5 dakika cache'li.
 #[tauri::command]
 pub async fn cmd_get_community_stats() -> Result<CommunityStats, String> {
     let cache_path = crate::core::app_dir().join("community-stats.json");
+    let eski = std::fs::read_to_string(&cache_path)
+        .ok()
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok());
+    let eski_downloads = eski.as_ref().and_then(|j| j["downloads"].as_u64()).unwrap_or(0);
+    let eski_stars = eski.as_ref().and_then(|j| j["stars"].as_u64()).unwrap_or(0);
+    let eski_kayit = eski.as_ref().and_then(|j| j["kurulum_kayit"].as_bool()).unwrap_or(false);
     // cache: 5 dakika
-    if let Ok(text) = std::fs::read_to_string(&cache_path) {
-        if let Ok(js) = serde_json::from_str::<serde_json::Value>(&text) {
-            let at = js["at"].as_i64().unwrap_or(0);
-            if crate::core::now_millis() - at < 300_000 {
-                return Ok(CommunityStats {
-                    downloads: js["downloads"].as_u64().unwrap_or(0),
-                    stars: js["stars"].as_u64().unwrap_or(0),
-                });
-            }
+    if let Some(js) = &eski {
+        let at = js["at"].as_i64().unwrap_or(0);
+        if crate::core::now_millis() - at < 300_000 {
+            return Ok(CommunityStats {
+                downloads: js["downloads"].as_u64().unwrap_or(0),
+                stars: js["stars"].as_u64().unwrap_or(0),
+            });
         }
     }
-    let mut downloads: u64 = 0;
-    // Releases API: her release'in asset'lerinin download_count toplamı
-    if let Ok(js) = crate::core::http_client()
-        .get("https://api.github.com/repos/YKSAMI1/yikimlient/releases")
-        .header("User-Agent", "YIKIMLient")
-        .send()
-        .await
-    {
-        if js.status().is_success() {
-            if let Ok(rel) = js.json::<serde_json::Value>().await {
-                if let Some(arr) = rel.as_array() {
-                    for r in arr {
-                        if let Some(assets) = r["assets"].as_array() {
-                            for a in assets {
-                                // SAYAÇ DÜZELTMESİ: eskiden release'teki HER asset
-                                // sayılıyordu. `latest.json` her launcher açılışında
-                                // güncelleme kontrolü için indirilir, `.sig`/`.sha256`
-                                // da aynı şekilde → 800 "kullanıcı" sanılıyordu.
-                                // Artık yalnız GERÇEK kurulum dosyaları sayılır.
-                                let ad = a["name"].as_str().unwrap_or("").to_ascii_lowercase();
-                                if ad.ends_with(".sig") || ad.ends_with(".json") {
-                                    continue;
-                                }
-                                let kurulum = ad.ends_with("_x64-setup.exe")
-                                    || ad.ends_with("_amd64.appimage")
-                                    || ad.ends_with("_amd64.deb");
-                                if kurulum {
-                                    downloads += a["download_count"].as_u64().unwrap_or(0);
-                                }
-                            }
-                        }
-                    }
+    let cfg = crate::config::YikimConfig::load_or_default();
+    let kurulum_id = cfg.kurulum_id.trim().to_string();
+    let temel = crate::guvenlik_api::YAYIN_API_ADRESI.trim_end_matches('/');
+    let istemci = crate::core::http_client();
+    let mut kayit = eski_kayit;
+    let mut downloads: Option<u64> = None;
+    if !kurulum_id.is_empty() {
+        let yanit = if !kayit {
+            // İlk kez: kurulum kimliğini Worker'a kaydet (benzersiz satır).
+            match istemci
+                .post(format!("{temel}/v1/kurulum"))
+                .header("User-Agent", "YIKIMLient")
+                .json(&serde_json::json!({ "id": kurulum_id }))
+                .send()
+                .await
+            {
+                Ok(r) if r.status().is_success() => r.json::<serde_json::Value>().await.ok(),
+                _ => None,
+            }
+        } else {
+            match istemci
+                .get(format!("{temel}/v1/kurulum"))
+                .header("User-Agent", "YIKIMLient")
+                .send()
+                .await
+            {
+                Ok(r) if r.status().is_success() => r.json::<serde_json::Value>().await.ok(),
+                _ => None,
+            }
+        };
+        if let Some(js) = yanit {
+            let sayi = js["kurulum"]
+                .as_u64()
+                .or_else(|| js["toplam"].as_u64())
+                .or_else(|| js["count"].as_u64());
+            if let Some(n) = sayi {
+                downloads = Some(n);
+                if !kayit {
+                    // POST başarılıysa bir daha yazma isteği atma.
+                    kayit = true;
                 }
             }
         }
     }
-    let mut stars: u64 = 0;
-    if let Ok(js) = crate::core::http_client()
+    let downloads = downloads.unwrap_or(eski_downloads);
+    let mut stars = eski_stars;
+    if let Ok(js) = istemci
         .get("https://api.github.com/repos/YKSAMI1/yikimlient")
         .header("User-Agent", "YIKIMLient")
         .send()
@@ -4349,13 +4385,18 @@ pub async fn cmd_get_community_stats() -> Result<CommunityStats, String> {
     {
         if js.status().is_success() {
             if let Ok(repo) = js.json::<serde_json::Value>().await {
-                stars = repo["stargazers_count"].as_u64().unwrap_or(0);
+                stars = repo["stargazers_count"].as_u64().unwrap_or(eski_stars);
             }
         }
     }
     let _ = crate::util::write_json(
         &cache_path,
-        &serde_json::json!({ "at": crate::core::now_millis(), "downloads": downloads, "stars": stars }),
+        &serde_json::json!({
+            "at": crate::core::now_millis(),
+            "downloads": downloads,
+            "stars": stars,
+            "kurulum_kayit": kayit,
+        }),
     );
     Ok(CommunityStats { downloads, stars })
 }

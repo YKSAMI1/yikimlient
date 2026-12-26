@@ -1855,8 +1855,29 @@ function hdPafta(
   g.drawImage(t, dx, dy, dw, dh, 0, 0, dw, dh);
   g.restore();
 
-  // Yan/üst/alt şeritler bilinçli olarak BOŞ bırakılır: cull KAPALI çizimde
-  // bu 1 piksellik yüzler pelerini kutu/prizma gibi gösteriyordu.
+  // Yan/üst/alt şeritler: dış yüzün kenar pikselleri şeritlere kopyalanır.
+  // (cull KAPALI çizimde bu 1–2 piksellik yüzler görünür; boş kalırsa
+  // pelerinin/elitranın yanı ve altı delik görünüyordu.)
+  const d = k.d;
+  const solSerit = tur === "pelerin" ? k.u : k.u + d + k.w;
+  const sagSerit = tur === "pelerin" ? k.u + d + k.w : k.u;
+  const kopya = (sx: number, sy: number, hx: number, hy: number): void => {
+    g.drawImage(t, sx * N, sy * N, N, N, hx * N, hy * N, N, N);
+  };
+  for (let y = 0; y < ana.h; y++) {
+    for (let i = 0; i < d; i++) {
+      kopya(ana.x, ana.y + y, solSerit + i, k.v + d + y);
+      kopya(ana.x + ana.w - 1, ana.y + y, sagSerit + i, k.v + d + y);
+    }
+  }
+  const ters = tur !== "pelerin";
+  for (let x = 0; x < ana.w; x++) {
+    const sx = ters ? ana.w - 1 - x : x;
+    for (let i = 0; i < d; i++) {
+      kopya(ana.x + sx, ana.y, k.u + d + x, k.v + i);
+      kopya(ana.x + sx, ana.y + ana.h - 1, k.u + d + k.w + x, k.v + i);
+    }
+  }
   return t;
 }
 

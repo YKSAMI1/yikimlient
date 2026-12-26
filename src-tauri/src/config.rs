@@ -25,11 +25,18 @@ pub struct YikimConfig {
     pub last_selected_account: String,
     pub window_maximized: bool,
     pub stats_enabled: bool,
-    /// İlk açılış rehberi (tur) tamamlandı mı? — bir kez gösterilir, sonra sorulmaz.
+    /// İlk açılış rehberi (eski tur) tamamlandı mı? — geriye dönük uyumluluk.
     pub guided_tour_done: bool,
-    /// İlk kurulum sihirbazı (hesap + ilk paket) tamamlandı mı? — yalnız boş
-    /// gelen (hesabı ve kurulumu olmayan) kullanıcılara gösterilir.
+    /// Eski ilk kurulum sihirbazı — geriye dönük uyumluluk.
     pub onboarding_done: bool,
+    /// Tek seferlik tema geçişi: bu sürümde herkesi "modern" dünyaya geçir.
+    pub tema_modern_v1: bool,
+    /// Modern tema ilk kurulum turu tamamlandı mı? — yalnız boş gelen
+    /// (hesabı ve kurulumu olmayan) kullanıcılara bir kez gösterilir.
+    pub modern_tur_done: bool,
+    /// Benzersiz kurulum kimliği (indirme/kurulum sayacı için; rastgele,
+    /// kişisel veri taşımaz). İlk açılışta üretilir.
+    pub kurulum_id: String,
     /// Ambiens parçacık yoğunluğu: "none" | "low" | "mid" | "high"
     pub fx_particles: String,
     /// Özel fare imleci: "standart" | "yikim" | "hedef" | "nokta"
@@ -89,7 +96,7 @@ pub struct TemaOzel {
 impl Default for YikimConfig {
     fn default() -> Self {
         Self {
-            theme: "sahne".into(),
+            theme: "modern".into(),
             custom_accent: "#ff7a1a".into(),
             language: "tr".into(),
             default_ram_mb: 4096,
@@ -105,6 +112,9 @@ impl Default for YikimConfig {
             stats_enabled: true,
             guided_tour_done: false,
             onboarding_done: false,
+            tema_modern_v1: false,
+            modern_tur_done: false,
+            kurulum_id: String::new(),
             fx_particles: "mid".into(),
             cursor_style: "standart".into(),
             java_dir: None,
@@ -130,9 +140,24 @@ impl Default for YikimConfig {
 impl YikimConfig {
     pub fn load_or_default() -> Self {
         let mut cfg: Self = crate::util::read_json(&config_path()).unwrap_or_default();
+        let mut degisti = false;
         if !cfg.discord_rpc_v1 {
             cfg.discord_rpc = true;
             cfg.discord_rpc_v1 = true;
+            degisti = true;
+        }
+        // Tek seferlik geçiş (v0.10.61): mevcut kullanıcılar dahil herkesi
+        // modern dünyaya al; sonradan Ayarlar'dan tema değiştirmek serbest.
+        if !cfg.tema_modern_v1 {
+            cfg.theme = "modern".into();
+            cfg.tema_modern_v1 = true;
+            degisti = true;
+        }
+        if cfg.kurulum_id.trim().is_empty() {
+            cfg.kurulum_id = uuid::Uuid::new_v4().simple().to_string();
+            degisti = true;
+        }
+        if degisti {
             let _ = cfg.save();
         }
         cfg
