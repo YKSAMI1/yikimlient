@@ -25,7 +25,9 @@ permissions:
 
 jobs:
   flatpak:
-    runs-on: ubuntu-22.04
+    # Ubuntu 24.04: flatpak-builder 1.4+ (freedesktop SDK 24.08+ ile AppStream
+    # birlestirmesi icin gerekli; 22.04'teki 1.2 appstream-compose ariyor).
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
