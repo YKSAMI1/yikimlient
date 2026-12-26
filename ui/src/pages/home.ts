@@ -616,6 +616,12 @@ window.addEventListener("yikim:yetki", () => {
   void vitrinPelerin();
 });
 
+// Kozmetik sayfasında yeni tasarım yüklendi/seçildi/kapatıldı: ana menü
+// vitrini açıksa pelerin HD haliyle ANINDA tazelenir.
+window.addEventListener("yikim:kozmetik", () => {
+  void vitrinPelerin();
+});
+
 // Hesap değişti (oyun içi hesap değişimi veya başka launcher penceresi):
 // ana menü vitrinindeki karakter yeni hesabın skiniyle anında tazelenir.
 window.addEventListener("yikim:hesap", () => {

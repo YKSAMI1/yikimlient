@@ -366,6 +366,17 @@ pub async fn list_versions_ayrik() -> Result<VersionLists, String> {
     Ok(surum_listeleri(&manifest.versions))
 }
 
+/// Açılış için HIZLI sürüm listeleri: yalnızca yerel `version_manifest.json`
+/// önbelleğinden okur, ağ beklemez. Önbellek yoksa `None` döner (çağıran o
+/// zaman ağdan çeker). Böylece saatlik/24 saatlik önbellek bayatladığında
+/// launcher açılışı Mojang yanıtını beklemiyor; `warm_caches` arka planda
+/// tazeler.
+pub fn list_versions_yerel() -> Option<VersionLists> {
+    let cache = crate::core::app_dir().join("version_manifest.json");
+    let manifest = crate::util::read_json::<Manifest>(&cache)?;
+    Some(surum_listeleri(&manifest.versions))
+}
+
 // ---------- Fabric ----------
 
 pub async fn fabric_latest_loader() -> Result<String, String> {

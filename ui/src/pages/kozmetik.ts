@@ -156,6 +156,11 @@ function kozmAnahtar(tur: Tur, ek: string): string {
   return `yikim:kozmetik:${hesap}:${tur}:${ek}`;
 }
 
+/** Ana menü vitrini gibi açık ekranlara "kozmetik değişti" haberini ver. */
+function kozmetikDegisti(): void {
+  window.dispatchEvent(new CustomEvent("yikim:kozmetik"));
+}
+
 /** Elitra boşken gösterilen vanilla benzeri hayalet doku (kaydedilmez). */
 const ELITRA_SABLON = elitraSablonu();
 
@@ -1334,6 +1339,7 @@ function cizimDinleyicileri(root: HTMLElement): void {
     }
     try {
       await invoke("cmd_kozmetik_aktif", { [tur]: acik });
+      kozmetikDegisti();
       return;
     } catch {
       /* eski exe: aşağıdaki dosya yedeği yolu devreye girer */
@@ -1362,6 +1368,7 @@ function cizimDinleyicileri(root: HTMLElement): void {
     // Hiç çizim yoksa yazacak bir şey de yok: anahtar açık kalır, hata verilmez.
     if (!geri.length) return;
     await kozKaydet(tur, geri);
+    kozmetikDegisti();
     tasarim.splice(0, tasarim.length, ...geri);
     tazele(kök, tur);
   };
@@ -2002,6 +2009,7 @@ async function fotografUygula(
     return;
   }
   // Elle çizim verisi artık geçersiz: fotoğraf modu tamamen dosyadan gelir.
+  kozmetikDegisti();
   const p = hedef(tur);
   for (let i = 0; i < p.length; i++) p[i] = "";
   localStorage.removeItem(kozmAnahtar(tur, "yedek"));
@@ -2553,6 +2561,7 @@ async function kaydet(root: HTMLElement, tur: Tur): Promise<void> {
   durum("Kaydediliyor…", "bekliyor");
   try {
     const sonuc = await kozKaydet(tur, p.slice());
+    kozmetikDegisti();
     silmeIstegi[tur] = false;
     // Tasarımın localStorage kopyası: sayfadan çıkıp gelince (ya da exe
     // dosyayı okuyamazsa) çizim aynen geri gelir.

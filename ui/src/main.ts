@@ -1275,7 +1275,24 @@ async function sessizGuncelleme(): Promise<void> {
       return;
     }
     toast("Güncelleme kuruluyor — launcher yeniden başlıyor…");
-    await kurulacak.install();
+    try {
+      await kurulacak.install();
+    } catch {
+      toast("Güncelleme kurulamadı — sonraki açılışta tekrar denenecek", "err");
+      return;
+    }
+    if (bilgi.os === "linux") {
+      // Linux AppImage: eklenti dosyayı günceller ama süreci yeniden başlatmaz.
+      // Yeni AppImage'ı ayrı süreç olarak aç; bu süreç kapanır (eskiden burada
+      // yalnızca exit vardı — launcher kapanıp bir daha açılmıyordu).
+      try {
+        await invoke("cmd_guncelleme_sonrasi_ac");
+        return;
+      } catch (e) {
+        toast(`Güncelleme kuruldu ama launcher yeniden başlatılamadı: ${String(e)}`, "err");
+        return;
+      }
+    }
     // NSIS kurulumu exe'yi değiştirir; çağıran (biz) kapanmalı. Oyun ayrı süreç
     // olduğu için kesintiye uğramaz.
     setTimeout(() => {

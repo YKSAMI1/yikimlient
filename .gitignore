@@ -23,3 +23,9 @@ Thumbs.db
 
 # yerel yayin ciktilari (binary/notlar) - repoya girmez
 yayin/
+
+# Flatpak derleme ara ciktilari (CI uretir)
+flatpak/appdir/
+flatpak/repo/
+flatpak/build-dir/
+*.flatpak

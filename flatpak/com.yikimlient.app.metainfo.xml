@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.yikimlient.app</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>YIKIMLient</name>
+  <summary>Ultra hafif, hızlı ve modern Minecraft launcher</summary>
+  <description>
+    <p>
+      YIKIMLient; mod yönetimi, çoklu hesap, özel pelerin ve elitra kozmetikleri,
+      dünya paylaşımı ve otomatik güncelleme özellikleri sunan Minecraft
+      launcher'ıdır.
+    </p>
+  </description>
+  <launchable type="desktop-id">com.yikimlient.app.desktop</launchable>
+  <url type="homepage">https://github.com/YKSAMI1/yikimlient</url>
+  <developer_name>YKSAMI1</developer_name>
+  <categories>
+    <category>Game</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.10.60" date="2026-12-26">
+      <description>
+        <p>Pelerin/kozmetik düzeltmeleri, hızlı açılış ve Linux güncelleme düzeltmesi.</p>
+      </description>
+    </release>
+  </releases>
+</component>

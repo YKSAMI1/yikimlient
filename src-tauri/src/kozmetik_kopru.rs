@@ -871,6 +871,12 @@ fn secim_kozmetik(tur: &str, id: &str, ad: &str, anahtar: &str, yetki: &str) {
         crate::skins::pelerin_cache_aktif_yaz(anahtar, None);
     }
     if id.is_empty() {
+        // Oyun içi "kapat": hesap deposundaki tasarım SİLİNMEZ, yalnız kapatılır
+        // (launcher'daki a/kapa anahtarıyla aynı anlam: yeniden açınca döner).
+        if !yetki.is_empty() {
+            crate::guvenlik::hesap_kozmetik_kapali_yaz(yetki, ad, true);
+        }
+        let _ = crate::kozmetik::aktif_ayarla(ad, false);
         crate::kozmetik_katalog::aktif_yaz_anahtar(tur, None, anahtar);
         crate::kozmetik::tum_kurulumlardan_sil(ad);
         return;
@@ -889,4 +895,10 @@ fn secim_kozmetik(tur: &str, id: &str, ad: &str, anahtar: &str, yetki: &str) {
     let Some(png) = png else { return };
     let _ = crate::kozmetik::aktif_ayarla(ad, true);
     crate::kozmetik::tum_kurulumlara_yaz(ad, &png);
+    // Hesap deposu (launcher önizleme + eski yol) katalog seçimiyle eşitlensin:
+    // oyun içi seçimden sonra launcher hâlâ eski 64x32 kopyayı gösteriyordu.
+    if !yetki.is_empty() {
+        crate::guvenlik::hesap_kozmetik_yaz(yetki, ad, &png);
+        crate::kozmetik::kucuk_yaz(ad, &png);
+    }
 }

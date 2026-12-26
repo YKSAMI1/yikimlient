@@ -271,6 +271,19 @@ pub fn ekle_veya_guncelle_anahtar(
     png: &[u8],
     anahtar: &str,
 ) -> Result<KozKayit, String> {
+    // HD ve 64x32 kayıtlar birbirinin üzerine yazılmaz: aktif kayıt HD fotoğraf
+    // ise piksel editöründen "Kaydet" yeni bir kayıt açar (HD tasarım bozulmaz).
+    let yeni_hd = crate::kozmetik::png_boyut(png)
+        .map(|(g, y)| g > crate::kozmetik::DOKU_G || y > crate::kozmetik::DOKU_Y)
+        .unwrap_or(false);
+    if let Some(id) = aktif_id_anahtar(tur, anahtar) {
+        let ayni_tur = liste_anahtar(anahtar)
+            .iter()
+            .any(|k| k.tur == tur && k.id == id && k.hd == yeni_hd);
+        if !ayni_tur {
+            return ekle_anahtar(tur, "", png, anahtar);
+        }
+    }
     if let Some(id) = aktif_id_anahtar(tur, anahtar) {
         let mut liste = liste_anahtar(anahtar);
         if let Some(k) = liste.iter_mut().find(|k| k.tur == tur && k.id == id) {
@@ -330,6 +343,16 @@ pub fn icerik(tur: &str, id: &str) -> Option<Vec<u8>> {
         return None;
     }
     std::fs::read(tur_dosya_yolu(tur, id)).ok()
+}
+
+/// Kaydın diskteki dosya yolu (yalnız dosya gerçekten varsa).
+/// Launcher ana menü/önizleme artık HD katalog dosyasını doğrudan kullanır.
+pub fn dosya_yolu(tur: &str, id: &str) -> Option<PathBuf> {
+    if !gecerli_tur(tur) || !gecerli_id(id) {
+        return None;
+    }
+    let yol = tur_dosya_yolu(tur, id);
+    yol.is_file().then_some(yol)
 }
 
 /// Kaydı siler; aktif olan silindiyse aktiflik de kalkar.
@@ -432,11 +455,13 @@ pub fn aktif_yoksa_son(tur: &str) {
     if aktif_id(tur).is_some() {
         return;
     }
-    let anahtar = hesap_anahtari();
+    // Katalog artık hesap bazlı (katalog-<anahtar>.json): bu hesabın listesindeki
+    // en yeni kayıt bu hesaba aittir. Eskiden `bu_hesabin_dosyasi` aranıyordu;
+    // katalog dosyaları `kozmetik/<tür>/<id>.png` altında olduğu için kontrol hep
+    // başarısız oluyor ve kapat→aç sonrası tasarım geri takılmıyordu.
     let kayit = liste()
         .into_iter()
-        .filter(|k| k.tur == tur && bu_hesabin_dosyasi(&anahtar, &k.dosya))
-        .find(|_| true);
+        .find(|k| k.tur == tur && icerik(tur, &k.id).is_some());
     if let Some(son) = kayit {
         aktif_yaz(tur, Some(&son.id));
     } else {
@@ -446,6 +471,7 @@ pub fn aktif_yoksa_son(tur: &str) {
 
 /// Kayıt BU hesabın kendi kozmetik deposundan mı geliyor?
 /// (Dosya yolu `guvenlik/kozmetik/<anahtar>/...` altındaysa evet.)
+#[allow(dead_code)]
 fn bu_hesabin_dosyasi(anahtar: &str, dosya: &str) -> bool {
     if anahtar.is_empty() {
         // Hesap yok: eski paylaşılan davranış korunur (tek kullanıcılı kurulum).

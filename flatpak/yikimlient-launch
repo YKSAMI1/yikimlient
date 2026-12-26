@@ -1,0 +1,12 @@
+#!/bin/sh
+# YIKIMLient Flatpak baslaticisi.
+#
+# AppImage icerigi /app'e acildigi icin ikili /app/usr/bin/yikimlient altinda
+# durur; AppImage'in AppRun betiginin yaptigi ortam kurulumunu burada yapiyoruz
+# (APPDIR + LD_LIBRARY_PATH). Boylece Flatpak ile AppImage ayni kutuphaneleri
+# kullanir.
+export APPDIR=/app
+export LD_LIBRARY_PATH="/app/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export WEBKIT_DISABLE_COMPOSITING_MODE=1
+export WEBKIT_DISABLE_DMABUF_RENDERER=1
+exec /app/usr/bin/yikimlient "$@"

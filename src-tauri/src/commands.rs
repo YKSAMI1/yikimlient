@@ -172,9 +172,13 @@ pub struct StateResponse {
 pub async fn cmd_get_state() -> Result<StateResponse, String> {
     let cfg = YikimConfig::load_or_default();
     let sys = system_info_inner().await;
-    // Manifest önbelleği yerelde okunur (ağ yoksa da çalışır); hata olursa
-    // hızlı seçim listesiyle devam.
-    let surumler = launcher::list_versions_ayrik().await.unwrap_or_default();
+    // Manifest önbelleği yerelde okunur: ağ beklemeden açılış (önbellek
+    // yaşlı olsa bile hemen döner; tazeleme arka planda `warm_caches`'te).
+    // Önbellek hiç yoksa (ilk açılış) ağdan çekilir.
+    let surumler = match launcher::list_versions_yerel() {
+        Some(l) => l,
+        None => launcher::list_versions_ayrik().await.unwrap_or_default(),
+    };
     Ok(StateResponse {
         config: cfg,
         accounts: load_accounts().iter().map(sanitize).collect(),
@@ -484,6 +488,46 @@ pub fn cmd_guncelleme_bilgi() -> serde_json::Value {
     serde_json::json!({ "os": os, "bundle": bundle })
 }
 
+/// Güncelleme dosyaya yazıldıktan sonra launcher'ı YENİ dosyadan başlat.
+///
+/// Linux (AppImage): Tauri updater güncellemeyi mevcut AppImage dosyasının
+/// üzerine yazar ama süreci yeniden başlatmaz (Windows NSIS'ten farklı).
+/// Eskiden arayüz 900 ms sonra süreci kapatıyordu; uygulama bir daha
+/// açılmıyordu ("kendini imha ediyor" hissi). Artık yeni AppImage ayrı bir
+/// süreç olarak başlatılır, eski süreç kısa süre sonra çıkar.
+#[tauri::command]
+pub fn cmd_guncelleme_sonrasi_ac() -> Result<(), String> {
+    use std::process::{Command, Stdio};
+    let mut komut = if let Some(appimage) = std::env::var_os("APPIMAGE") {
+        let yol = std::path::PathBuf::from(appimage);
+        if !yol.is_file() {
+            return Err("AppImage dosyası bulunamadı".into());
+        }
+        Command::new(yol)
+    } else {
+        let exe = std::env::current_exe().map_err(|e| format!("launcher yolu okunamadı: {e}"))?;
+        Command::new(exe)
+    };
+    komut.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    #[cfg(target_os = "linux")]
+    {
+        // Yeni AppImage kendi başlatıcı ortamını kendisi kurar; dış kabuğun
+        // FUSE/AppRun ortam değişkenlerini taşıma.
+        komut.env_remove("LD_LIBRARY_PATH");
+        komut.env_remove("APPDIR");
+        komut.env_remove("OWD");
+    }
+    komut
+        .spawn()
+        .map_err(|e| format!("yeniden başlatılamadı: {e}"))?;
+    // Yeni süreç başladıktan sonra eski süreci kapat (çocuk süreci öldürmez).
+    std::thread::spawn(|| {
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        std::process::exit(0);
+    });
+    Ok(())
+}
+
 // ---------- kozmetik (özel pelerin + elitra kanadı) ----------
 
 /// Kozmetik DEĞİŞTİRME yetkisi kapısı.
@@ -536,6 +580,8 @@ pub async fn cmd_kozmetik_kaydet(
     if let Some(liste) = pelerin.as_ref() {
         if var_mi(&pelerin) {
             let png = crate::kozmetik::atlas_png(liste, "pelerin")?;
+            crate::guvenlik::hesap_kozmetik_kapali_yaz(&hesap_anahtari, "pelerin.png", false);
+            let _ = crate::kozmetik::aktif_ayarla("pelerin.png", true);
             kurulum += crate::kozmetik::tum_kurulumlara_yaz("pelerin.png", &png);
             crate::kozmetik::kucuk_yaz("pelerin.png", &png);
             crate::guvenlik::hesap_kozmetik_yaz(&hesap_anahtari, "pelerin.png", &png);
@@ -559,6 +605,8 @@ pub async fn cmd_kozmetik_kaydet(
     if let Some(liste) = kanat.as_ref() {
         if var_mi(&kanat) {
             let png = crate::kozmetik::atlas_png(liste, "kanat")?;
+            crate::guvenlik::hesap_kozmetik_kapali_yaz(&hesap_anahtari, "elytra.png", false);
+            let _ = crate::kozmetik::aktif_ayarla("elytra.png", true);
             kurulum += crate::kozmetik::tum_kurulumlara_yaz("elytra.png", &png);
             crate::kozmetik::kucuk_yaz("elytra.png", &png);
             crate::guvenlik::hesap_kozmetik_yaz(&hesap_anahtari, "elytra.png", &png);
@@ -629,15 +677,16 @@ pub fn cmd_kozmetik_oku() -> Result<serde_json::Value, String> {
     // yalnız ana kopyayı (başka hesabın/eski kurulumun dosyasını) okuyordu.
     // Önce seçili hesabın kendi deposuna bak: tasarım varsa ve çizim izni
     // açıksa o gösterilir; yoksa ana kopyaya/yerel dosyaya düşülür.
-    let (hesap_id, hesap_anahtar) = match selected_account() {
+    let (hesap_id, hesap_anahtar, katalog_anahtari) = match selected_account() {
         Ok(acc) => {
             let tur = if acc.kind == "microsoft" { "microsoft" } else { "cracked" };
             (
                 acc.id.clone(),
                 crate::hesap_yetki::hesap_anahtari(&acc.name, tur, &acc.uuid),
+                crate::skins::hesap_anahtari(&acc),
             )
         }
-        Err(_) => (String::new(), String::new()),
+        Err(_) => (String::new(), String::new(), String::new()),
     };
     let anahtar = if hesap_anahtar.is_empty() {
         None
@@ -674,10 +723,49 @@ pub fn cmd_kozmetik_oku() -> Result<serde_json::Value, String> {
     // onceki hesabin tasimasi olabilir, geri dusmek sizintiya yol acar.
     // Hesap yoksa (tek kullanicili eski kurulum) eski davranis korunur.
     let eski_hesap = anahtar.is_none();
+    // KATALOG (HD dahil): hesabın seçili katalog kaydı varsa launcher/önizleme
+    // artık o dosyayı kullanır. Eski tek kopya (hesap deposu 64x32) yalnız katalog
+    // henüz boşsa devreye girer; yoksa HD tasarım yerine eski piksel kopya
+    // görünüyordu (ana menüde pelerin piksel piksel).
+    let katalog_dosya = |tur: &str, ad: &str| -> Option<String> {
+        if !izinli || katalog_anahtari.is_empty() {
+            return None;
+        }
+        let id = crate::kozmetik_katalog::aktif_id_anahtar(tur, &katalog_anahtari)?;
+        if id == "varsayilan" {
+            return crate::kozmetik::varsayilan_onizleme_yolu(ad);
+        }
+        crate::kozmetik_katalog::dosya_yolu(tur, &id)
+            .map(|p| p.to_string_lossy().to_string())
+            .or_else(|| crate::kozmetik::varsayilan_onizleme_yolu(ad))
+    };
+    let katalog_atlas = |tur: &str| -> Option<Vec<String>> {
+        if !izinli || katalog_anahtari.is_empty() {
+            return None;
+        }
+        let id = crate::kozmetik_katalog::aktif_id_anahtar(tur, &katalog_anahtari)?;
+        if id == "varsayilan" {
+            return None;
+        }
+        let png = crate::kozmetik_katalog::icerik(tur, &id)?;
+        crate::kozmetik::bayttan_atlas(&png)
+    };
+    let katalog_kayitli = |tur: &str| -> bool {
+        if !izinli || katalog_anahtari.is_empty() {
+            return false;
+        }
+        crate::kozmetik_katalog::aktif_id_anahtar(tur, &katalog_anahtari).is_some()
+            || crate::kozmetik_katalog::liste_anahtar(&katalog_anahtari)
+                .iter()
+                .any(|k| k.tur == tur)
+    };
     // Önizleme dosyası: izinli hesabın kendi tasarımı → eski tek kullanıcılı
     // kurulumun ana kopyası → her durumda gömülü varsayılan YIKIM tasarımı.
     // Böylece izin kalkınca önizlemeler boş kalmaz ve özel tasarım sızmaz.
-    let onizleme_dosya = |ad: &str, ana: &std::path::Path| -> Option<String> {
+    let onizleme_dosya = |ad: &str, tur: &str, ana: &std::path::Path| -> Option<String> {
+        if izinli && katalog_kayitli(tur) {
+            return katalog_dosya(tur, ad);
+        }
         if let Some(p) = hesap_dosya(ad) {
             return Some(p);
         }
@@ -686,19 +774,35 @@ pub fn cmd_kozmetik_oku() -> Result<serde_json::Value, String> {
         }
         crate::kozmetik::varsayilan_onizleme_yolu(ad)
     };
-    let pelerin = hesap_atlas("pelerin.png")
+    let eski_atlas = |ad: &str, tur: &str| -> Option<Vec<String>> {
+        if !izinli {
+            return None;
+        }
+        if katalog_kayitli(tur) {
+            return katalog_atlas(tur);
+        }
+        hesap_atlas(ad)
+    };
+    let pelerin = eski_atlas("pelerin.png", crate::kozmetik_katalog::PELERIN)
         .or_else(|| if eski_hesap { crate::kozmetik::yerel_pelerin() } else { None });
-    let kanat = hesap_atlas("elytra.png")
+    let kanat = eski_atlas("elytra.png", crate::kozmetik_katalog::KANAT)
         .or_else(|| if eski_hesap { crate::kozmetik::yerel_kanat() } else { None });
+    let aktif_durum = |ad: &str, tur: &str| -> bool {
+        if izinli && katalog_kayitli(tur) {
+            return katalog_dosya(tur, ad).is_some()
+                && hesap_aktif(ad).unwrap_or(true);
+        }
+        hesap_aktif(ad).unwrap_or_else(|| crate::kozmetik::aktif(ad))
+    };
     Ok(serde_json::json!({
         "pelerin": pelerin,
         "kanat": kanat,
         "pelerin_varsayilan": crate::kozmetik::varsayilan_atlas(false),
         "kanat_varsayilan": crate::kozmetik::varsayilan_atlas(true),
-        "pelerin_dosya": onizleme_dosya("pelerin.png", &pelerin_yol),
-        "kanat_dosya": onizleme_dosya("elytra.png", &kanat_yol),
-        "pelerin_aktif": hesap_aktif("pelerin.png").unwrap_or_else(|| crate::kozmetik::aktif("pelerin.png")),
-        "kanat_aktif": hesap_aktif("elytra.png").unwrap_or_else(|| crate::kozmetik::aktif("elytra.png")),
+        "pelerin_dosya": onizleme_dosya("pelerin.png", crate::kozmetik_katalog::PELERIN, &pelerin_yol),
+        "kanat_dosya": onizleme_dosya("elytra.png", crate::kozmetik_katalog::KANAT, &kanat_yol),
+        "pelerin_aktif": aktif_durum("pelerin.png", crate::kozmetik_katalog::PELERIN),
+        "kanat_aktif": aktif_durum("elytra.png", crate::kozmetik_katalog::KANAT),
         "izinli": izinli,
         "hesap_id": hesap_id,
         "hesap_anahtar": hesap_anahtar,
@@ -761,6 +865,10 @@ pub async fn cmd_kozmetik_fotograf(
     if genislik < crate::kozmetik::DOKU_G || yukseklik < crate::kozmetik::DOKU_Y {
         return Err("görsel en az 64×32 olmalı".into());
     }
+    // Kapatılmış olsa bile yeni yükleme kozmetiği yeniden açar; eski "kapalı"
+    // işareti kalırsa tasarım launcher'da/oyunda hiç görünmezdi.
+    crate::guvenlik::hesap_kozmetik_kapali_yaz(&hesap_anahtari, ad, false);
+    let _ = crate::kozmetik::aktif_ayarla(ad, true);
     let kurulum = crate::kozmetik::tum_kurulumlara_yaz(ad, &veri);
     // Hesap bazlı depo: bu tasarım yalnız bu hesapta görünür.
     crate::guvenlik::hesap_kozmetik_yaz(&hesap_anahtari, ad, &veri);
@@ -3420,8 +3528,14 @@ pub struct SystemInfo {
 }
 
 async fn system_info_inner() -> SystemInfo {
+    // Donanım bilgisi süreç boyunca değişmez: bir kez hesapla, sonra önbellekten
+    // dön (her `cmd_get_state` çağrısında sysinfo taraması açılışı geciktiriyordu).
+    static CACHE: std::sync::OnceLock<SystemInfo> = std::sync::OnceLock::new();
+    if let Some(mevcut) = CACHE.get() {
+        return mevcut.clone();
+    }
     // sysinfo çağrısı bloklayıcı; task havuzuna at
-    tokio::task::spawn_blocking(|| {
+    let bilgi = tokio::task::spawn_blocking(|| {
         use sysinfo::System;
         let mut sys = System::new();
         sys.refresh_cpu_all();
@@ -3441,14 +3555,15 @@ async fn system_info_inner() -> SystemInfo {
         }
     })
     .await
-    .unwrap_or(SystemInfo {
+    .unwrap_or_else(|_| SystemInfo {
         os: String::new(),
         arch: core::arch_name().into(),
         cpu: String::new(),
         cores: 0,
         total_ram_mb: 0,
         java_count: 0,
-    })
+    });
+    CACHE.get_or_init(|| bilgi).clone()
 }
 
 #[tauri::command]

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=YIKIMLient
+Comment=Ultra hafif, hızlı ve modern Minecraft launcher
+Exec=yikimlient-launch %U
+Icon=com.yikimlient.app
+Terminal=false
+Type=Application
+Categories=Game;
+StartupWMClass=YIKIMLient
+StartupNotify=true

@@ -756,6 +756,7 @@ async function kozSec(root: HTMLElement, tur: "pelerin" | "kanat", id: string | 
       hata: string;
     };
     koz.aktif = sonuc.aktif;
+    window.dispatchEvent(new CustomEvent("yikim:kozmetik"));
     const kayit = koz.kayitlar.find((k) => k.id === id);
     if (id) {
       toast(`${kayit?.ad || "Kozmetik"} takıldı — oyunda görünecek.`);
@@ -788,6 +789,7 @@ async function kozSil(root: HTMLElement, tur: "pelerin" | "kanat", id: string, a
       koz.kayitlar = sonuc.kayitlar;
       koz.aktif = sonuc.aktif;
     }
+    window.dispatchEvent(new CustomEvent("yikim:kozmetik"));
     toast("Kayıt silindi.");
     await sahneKozmetik(false);
   } catch (e) {
