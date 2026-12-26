@@ -36,6 +36,7 @@ modules:
     sources:
       - type: dir
         path: appdir
+        dest: appdir
       - type: file
         path: yikimlient-launch
       - type: file
