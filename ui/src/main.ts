@@ -558,6 +558,33 @@ export function setupShell(): void {
   // donmuş kalamaz. Sorgu başına tek IPC çağrısıdır, maliyeti yok gibidir.
   setInterval(simgeDurumuKontrol, 2000);
 
+  // --- Pencere odak durumu ---------------------------------------------------
+  // Odak kaybı "arka plan" (simge) DEĞİLDİR; yukarıdaki arka-plan mantığına
+  // dokunmaz. Yalnızca pahalı 3B/parçacık döngülerini ve blur/animasyon
+  // kompozisyonunu odak dışındayken durdurur; launcher'a dönünce görünüm
+  // aynen geri gelir. Hem DOM hem Tauri olayları aynı durumu günceller.
+  let odakta: boolean | null = null;
+  const odakUygula = (odak: boolean): void => {
+    const deger = !!odak;
+    if (deger === odakta) return;
+    odakta = deger;
+    document.documentElement.classList.toggle("odak-disi", !deger);
+    window.dispatchEvent(new CustomEvent("yikim:pencere-odak", { detail: { odak: deger } }));
+  };
+  // İlk değer document.hasFocus() ile belirlenir; pencere açılışta odak
+  // dışındaysa sınıf ve olay hemen uygulanır (dinleyiciler ilk durumu alır).
+  odakUygula(document.hasFocus());
+  window.addEventListener("focus", () => odakUygula(true));
+  window.addEventListener("blur", () => odakUygula(false));
+  try {
+    if (typeof (w as any).onFocusChanged === "function") {
+      (w as any).onFocusChanged((e: any) => odakUygula(e?.payload !== false));
+    } else if (T.event?.listen) {
+      void T.event.listen("tauri://blur", () => odakUygula(false));
+      void T.event.listen("tauri://focus", () => odakUygula(true));
+    }
+  } catch { /* pencere odak olayları yoksa DOM focus/blur yeterli */ }
+
   // Maximize durumuna göre □ / ❐ glifi değişsin (Windows davranışı)
   // DİKKAT: TauriEvent enum'u T.event'te yaşar; T.window'tan erişilmeye çalışılırsa
   // TypeError fırlar ve setupShell yarıda kalır (boot çöker → boş ekran).

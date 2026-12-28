@@ -236,6 +236,41 @@ pub fn record_session(rec: &SessionRecord) -> Result<(), String> {
     f.write_all(format!("{line}\n").as_bytes()).map_err(|e| e.to_string())
 }
 
+/// Eski kurulum kimliğiyle (`inst-<epoch>`) yazılmış oturum kayıtlarını yeni
+/// slug kimliğine bağlar. `slug_migrate` kimliği değiştirdiğinde "Bu Kurulumda"
+/// süresi geçmişi kaybetmesin diye çağrılır. Dönüş: güncellenen kayıt sayısı.
+pub fn reassign_instance_id(eski: &str, yeni: &str) -> Result<usize, String> {
+    if eski == yeni {
+        return Ok(0);
+    }
+    let path = stats_dir().join("sessions.jsonl");
+    let Ok(content) = std::fs::read_to_string(&path) else {
+        return Ok(0);
+    };
+    let mut degisen = 0usize;
+    let mut satirlar: Vec<String> = Vec::with_capacity(content.lines().count());
+    for line in content.lines() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        match serde_json::from_str::<SessionRecord>(line) {
+            Ok(mut rec) if rec.instance_id == eski => {
+                rec.instance_id = yeni.to_string();
+                degisen += 1;
+                satirlar.push(serde_json::to_string(&rec).map_err(|e| e.to_string())?);
+            }
+            _ => satirlar.push(line.to_string()),
+        }
+    }
+    if degisen > 0 {
+        let gecici = path.with_extension("jsonl.tmp");
+        let govde = format!("{}\n", satirlar.join("\n"));
+        std::fs::write(&gecici, govde.as_bytes()).map_err(|e| e.to_string())?;
+        std::fs::rename(&gecici, &path).map_err(|e| e.to_string())?;
+    }
+    Ok(degisen)
+}
+
 fn day_key(ms: i64) -> String {
     // yerel tarih yerine UTC basit hesap (yeterli)
     let secs = ms / 1000;

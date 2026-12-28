@@ -296,6 +296,18 @@ pub fn slug_migrate() -> Vec<String> {
         if let Err(e) = inst.save() {
             yikim_log(format!("kurulum kaydı güncellenemedi ({yeni_id}): {e}"));
         }
+        // Oturum kayıtları da yeni kimliğe bağlanır; yoksa "Bu Kurulumda"
+        // süresi yalnız taşınmadan sonraki oyunları sayar (playtime_ms ile
+        // uyuşmazlık).
+        match crate::stats::reassign_instance_id(&eski_id, &yeni_id) {
+            Ok(n) if n > 0 => yikim_log(format!(
+                "oturum kayıtları yeni kimliğe bağlandı ({eski_id} → {yeni_id}): {n}"
+            )),
+            Ok(_) => {}
+            Err(e) => yikim_log(format!(
+                "oturum kayıtları taşınamadı ({eski_id} → {yeni_id}): {e}"
+            )),
+        }
         kullanilan.push(yeni_id.clone());
         rapor.push(format!("{eski_id} → {yeni_id}"));
         yikim_log(format!("kurulum kimliği taşındı: {eski_id} → {yeni_id}"));

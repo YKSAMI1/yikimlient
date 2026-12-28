@@ -209,6 +209,9 @@ let intensity = 1;
 //  - DPR tavan 1: 2x canvas dolgusunu yarıya indirir
 let frameMinMs = 1000 / 24;
 let hardPaused = false;
+// Pencere odakta mı — main.ts `yikim:pencere-odak` olayından besler.
+// Odak yokken döngü de durur; odak kaybı arka plan (simge) DEĞİLDİR.
+let odakta = document.hasFocus();
 
 function drawDpr(): number {
   return Math.min(window.devicePixelRatio || 1, 1);
@@ -225,8 +228,8 @@ function stopCanvas(): void {
 function loop(t: number): void {
   raf = 0;
   if (!ctx || !canvas || !def) return;
-  // odak kaybında/gizlenen sekmede: raf sıfır kalır → resume() uyardır
-  if (hardPaused || document.hidden) return;
+  // arka planda/gizli sekmede/odak dışında: raf sıfır kalır → uyan() uyardır
+  if (hardPaused || !odakta || document.hidden) return;
   // FPS tavanı: ambiyens süs çizimi yalnızca frameMinMs'te bir (idle GPU disiplini)
   if (t - last < frameMinMs) {
     raf = requestAnimationFrame(loop);
@@ -256,7 +259,7 @@ function loop(t: number): void {
 }
 
 function uyan(): void {
-  if (def && ctx && !raf && !document.hidden && !hardPaused) {
+  if (def && ctx && !raf && !document.hidden && !hardPaused && odakta) {
     last = performance.now();
     raf = requestAnimationFrame(loop);
   }
@@ -271,9 +274,9 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 
-// Pencere ARKA PLANA atıldı → TAM DURAKLAMA (oyun açılırken GPU/CPU oyuna kalır).
-// Yalnızca odak kaybı DEĞİL: pencere ekranda görünürken (odakta olmasa bile)
-// süs akıcı kalır; tasarruf gerçekten simge durumuna küçültülünce yapılır.
+// Pencere ARKA PLANA atıldı (simge/gizli) → TAM DURAKLAMA (GPU/CPU oyuna kalır).
+// Odak kaybı ayrı olayla (`yikim:pencere-odak`) yönetilir; iki koşuldan biri
+// kalkınca diğeri hâlâ durduruyorsa uyan() döngüyü başlatmaz.
 window.addEventListener("yikim:pencere-arkaplan", ((e: CustomEvent<{ arka: boolean }>) => {
   if (e.detail?.arka) {
     hardPaused = true;
@@ -284,6 +287,18 @@ window.addEventListener("yikim:pencere-arkaplan", ((e: CustomEvent<{ arka: boole
     uyan();
   }
 }) as EventListener);
+
+// Pencere odak dışı → parçacık döngüsü durur; odak gelince uyan() devam ettirir.
+window.addEventListener("yikim:pencere-odak", ((e: CustomEvent<{ odak: boolean }>) => {
+  odakta = e.detail?.odak !== false;
+  if (!odakta) {
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+  } else {
+    uyan();
+  }
+}) as EventListener);
+
 window.addEventListener("resize", () => {
   if (!canvas || !ctx) return;
   const dpr = drawDpr();
@@ -317,5 +332,5 @@ export function applyFx(): void {
   document.body.appendChild(canvas);
   ctx = canvas.getContext("2d");
   last = performance.now();
-  raf = requestAnimationFrame(loop);
+  uyan();                          // odak dışı/gizli/arka plandaysa başlamaz
 }

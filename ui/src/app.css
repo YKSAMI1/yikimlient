@@ -215,3 +215,13 @@ html.arka-plan *::before,
 html.arka-plan *::after {
   animation-play-state: paused !important;
 }
+/* ODAK DISI: pahali blur ve animasyon kompozisyonu durur; launcher'a donunce
+   gorunum aynen geri gelir. Odak kaybi arka plan (simge) degildir; arka-plan
+   kuralindan bagimsiz calisir. */
+html.odak-disi *,
+html.odak-disi *::before,
+html.odak-disi *::after {
+  animation-play-state: paused !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}

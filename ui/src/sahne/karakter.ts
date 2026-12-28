@@ -306,6 +306,8 @@ export class Sahne {
     private kareAralik = 1000 / 30;
     /** Pencere arka planda (simge durumu/gizli) — döngü tamamen durur. */
     private arkaPlan = false;
+    /** Pencere odakta değil — 3B döngü durur (son kare ekranda kalır). */
+    private odakDisi = !document.hasFocus();
     /** Sahne ekranda mı (CSS ile gizlenmişse 500 ms'de bir yeniden sorulur). */
     private gorunurMu = true;
     private sonGorunurKontrol = 0;
@@ -1259,8 +1261,15 @@ export class Sahne {
         this.durumBitis = this.zaman + (parca.dongu ? 3.2 : 0);
     }
 
+    /** Döngüyü durduran koşullardan biri var mı (odak dışı, arka plan, gizli)? */
+    private donguDuracakMi(): boolean {
+        return this.odakDisi || this.arkaPlan || document.hidden;
+    }
+
     private baslatDongu(): void {
         if (this.rafId) return;
+        // Odak dışı / arka plan / gizli: hiçbir koşulda rAF kurma.
+        if (this.donguDuracakMi()) return;
         const adim = () => {
             this.rafId = 0;
             // canvas DOM'dan çekildiyse (sayfa değişimi) kendini temizle — sızıntı yok
@@ -1272,10 +1281,11 @@ export class Sahne {
                 if (sahneOrnegi === this) sahneOrnegi = null;
                 return;
             }
-            // ARKA PLANDA (simge durumu / gizli pencere): döngü TAMAMEN durur.
-            // rAF yeniden kurulmaz; pencere geri gelince pencereArkaPlan(false)
-            // çağrısı döngüyü kaldığı yerden başlatır.
-            if (this.arkaPlan || document.hidden) return;
+            // ODAK DIŞI / ARKA PLANDA (simge durumu / gizli pencere): döngü
+            // TAMAMEN durur. rAF yeniden kurulmaz; koşullar kalkınca
+            // pencereOdak(true) / pencereArkaPlan(false) döngüyü kaldığı
+            // yerden başlatır.
+            if (this.donguDuracakMi()) return;
             this.rafId = requestAnimationFrame(adim);
             // SAHNE EKRANDA DEĞİLSE de çizim yapma: başka sayfada (Kurulumlar,
             // Ayarlar...) gezinirken sahne CSS ile gizli kalıyor ama canvas
@@ -1287,10 +1297,8 @@ export class Sahne {
               this.gorunurMu = tuvalGorunur(this.canvas);
             }
             if (!this.gorunurMu) return;
-            // KARE BÜTÇESİ: pencere görünürken (odakta olsun olmasın) akıcı çiz.
-            // Odak kaybında yavaşlatmak yanlıştı: kullanıcı başka pencereye
-            // tıklayınca launcher ekranda duruyor ama 4 FPS'e düşüp kasıyordu.
-            // Tasarruf yalnızca pencere gerçekten arka plana atılınca yapılır.
+            // KARE BÜTÇESİ: pencere odaktayken akıcı çiz (30 FPS hedefi korunur).
+            // Odak kaybında döngü zaten durur; burada yalnızca kare bütçesi var.
             const simdi = performance.now();
             if (simdi - this.sonCizimAt < this.kareAralik) return;
             this.sonCizimAt = simdi;
@@ -1308,13 +1316,26 @@ export class Sahne {
     }
 
     /** Pencere arka plana düştü/simge durumuna küçültüldü → GPU/CPU tüketimi sıfır.
-     *  Geri gelince döngü kendiliğinden devam eder. */
+     *  Geri gelince (odak dışı/gizli değilse) döngü kendiliğinden devam eder. */
     pencereArkaPlan(arka: boolean): void {
         this.arkaPlan = arka;
         if (arka) {
             if (this.rafId) cancelAnimationFrame(this.rafId);
             this.rafId = 0;
-        } else if (!document.hidden && this.canvas?.isConnected && this.renderer) {
+        } else if (!this.donguDuracakMi() && this.canvas?.isConnected && this.renderer) {
+            this.saat.getDelta(); // uzun aradan sonra dt sıçramasını yut
+            this.baslatDongu();
+        }
+    }
+
+    /** Pencere odaktan çıktı/geri geldi → 3B döngü durur, son kare ekranda kalır.
+     *  Odak geri gelince arka plan/gizli değilse kaldığı yerden devam eder. */
+    pencereOdak(odak: boolean): void {
+        this.odakDisi = !odak;
+        if (this.odakDisi) {
+            if (this.rafId) cancelAnimationFrame(this.rafId);
+            this.rafId = 0;
+        } else if (!this.donguDuracakMi() && this.canvas?.isConnected && this.renderer) {
             this.saat.getDelta(); // uzun aradan sonra dt sıçramasını yut
             this.baslatDongu();
         }
@@ -1510,6 +1531,8 @@ export let sahneOrnegi: Sahne | null = null;
 let oyunCalisiyor = false;
 /** Pencere arka planda mı (simge durumu) — main.ts pencere olaylarından besler. */
 let pencereArkaPlanda = document.hidden;
+/** Pencere odakta mı — main.ts `yikim:pencere-odak` olayından besler. */
+let pencereOdakta = document.hasFocus();
 
 window.addEventListener("yikim:oyun-durumu", ((event: CustomEvent<{ aktif: boolean }>) => {
     oyunCalisiyor = event.detail.aktif;
@@ -1521,6 +1544,11 @@ window.addEventListener("yikim:pencere-arkaplan", ((event: CustomEvent<{ arka: b
     sahneOrnegi?.pencereArkaPlan(pencereArkaPlanda || document.hidden);
 }) as EventListener);
 
+window.addEventListener("yikim:pencere-odak", ((event: CustomEvent<{ odak: boolean }>) => {
+    pencereOdakta = event.detail?.odak !== false;
+    sahneOrnegi?.pencereOdak(pencereOdakta);
+}) as EventListener);
+
 document.addEventListener("visibilitychange", () => {
     pencereArkaPlanda = document.hidden;
     sahneOrnegi?.pencereArkaPlan(pencereArkaPlanda);
@@ -1529,6 +1557,7 @@ document.addEventListener("visibilitychange", () => {
 export function sahneGetir(): Sahne {
     if (!sahneOrnegi) sahneOrnegi = new Sahne();
     sahneOrnegi.oyunDurumu(oyunCalisiyor);
+    sahneOrnegi.pencereOdak(pencereOdakta);
     sahneOrnegi.pencereArkaPlan(pencereArkaPlanda || document.hidden);
     // dev/prova kanca: tarayıcı konsolundan __sahne.skin({url, slim}) denenebilir
     (window as any).__sahne = sahneOrnegi;

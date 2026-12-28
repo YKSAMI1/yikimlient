@@ -70,9 +70,29 @@ struct SicakManifest {
     #[serde(default)]
     arayuz: Vec<SicakModEntry>,
     /// GELECEK: tema/dil/ekran paketleri için ayrılmış; v1 görmezden gelir.
+    ///
+    /// Eski yayın betiklerinden biri bu alanı bos dizi yerine bos nesne
+    /// (`{}`) yazmisti; serde `Vec` bekledigi icin TUM manifest reddediliyor
+    /// ve sicak kanal hic guncellenmiyordu. Artik nesne de kabul edilir:
+    /// bos nesne = bos liste, dolu nesne = degerleri liste.
     #[allow(dead_code)]
-    #[serde(default)]
+    #[serde(default, deserialize_with = "kaynaklari_coz")]
     kaynaklar: Vec<serde_json::Value>,
+}
+
+fn kaynaklari_coz<'de, D>(deserializer: D) -> Result<Vec<serde_json::Value>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let ham = serde_json::Value::deserialize(deserializer)?;
+    Ok(match ham {
+        serde_json::Value::Array(dizi) => dizi,
+        serde_json::Value::Object(harita) => harita
+            .into_values()
+            .filter(|d| d.is_object())
+            .collect(),
+        _ => Vec::new(),
+    })
 }
 
 #[derive(Serialize, Deserialize, Clone)]
