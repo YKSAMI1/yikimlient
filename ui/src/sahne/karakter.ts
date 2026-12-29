@@ -891,10 +891,20 @@ export class Sahne {
 
     private kanatAyrikUygula(): void {
         if (!this.kanatGrup) return;
+        const ayrik = this.kanatAyrikAcik;
         for (const eklem of this.kanatGrup.children) {
             const yon = (eklem.userData.yon as number) || 1;
-            eklem.position.x = yon * (5 + (this.kanatAyrikAcik ? KANAT_AYRIK : 0)) * KS;
+            // Ayrık (3D çizim) modda kanatlar yana kayar VE düzleşir: vanilya
+            // ±15° roll + 15° pitch duruşu kanatları dışa/geriye yatırıyordu,
+            // kullanıcı bunu "kanatlar ters açılıyor" diye görüyordu. Çizimde
+            // iki kanat omuz hizasında düz, dik ve aralıklı durur (piksel
+            // ızgarası da ekrana paralel kalır). Normal önizlemede vanilya
+            // duruşu aynen korunur.
+            eklem.position.x = yon * (5 + (ayrik ? KANAT_AYRIK : 0)) * KS;
+            eklem.rotation.x = ayrik ? 0 : KANAT_PITCH;
+            eklem.rotation.z = ayrik ? 0 : yon * KANAT_ROLL;
         }
+        if (ayrik) this.kanatGrup.rotation.x = 0;
     }
 
     /** 3D çizimde piksel sınırları: kutuların her yüzünde ince ızgara. */
@@ -1397,6 +1407,14 @@ export class Sahne {
     private kanatSalin(): void {
         const g = this.kanatGrup;
         if (!g) return;
+        if (this.kanatAyrikAcik) {
+            // 3D çizimde kanatlar sabit: nefes/çırpınma olursa fırça altındaki
+            // piksel kayar ve düz duruş bozulur.
+            g.rotation.x = 0;
+            g.position.y = 6 * KS;
+            for (const cocuk of g.children) cocuk.rotation.z = 0;
+            return;
+        }
         const ch = Math.sin(this.zaman * 2.1);
         g.rotation.x = ch * 0.045;
         g.position.y = 6 * KS + ch * 0.3 * KS;
