@@ -96,19 +96,13 @@ function kisiSatiri(
     </div>`;
 }
 
-/** Arkadasin alt satiri: okunmamis ise vurgulu, degilse son mesaj ozeti. */
+/** Arkadasin alt satiri (duz metin; HTML kacisi kisiSatiri'nda bir kez yapilir). */
 function arkadasAlt(k: { okunmamis?: boolean; son?: string }): string {
+  const son = (k.son || "").trim();
   if (k.okunmamis) {
-    const son = ozet(k.son);
-    return son ? `Okunmamış mesaj — ${son}` : "Okunmamış mesaj";
+    return son ? `Okunmamış mesaj — Son mesaj: ${son}` : "Okunmamış mesaj";
   }
-  return ozet(k.son) || (k.son ? "Son mesaj" : "");
-}
-
-/** Son mesaj ozetini kirp (launcher icerigi cozmez, uzun metin tasmasi). */
-function ozet(son?: string): string {
-  if (!son) return "";
-  return `Son mesaj: ${kacis(son)}`;
+  return son ? `Son mesaj: ${son}` : "";
 }
 
 async function yukle(root: HTMLElement, sessiz = false): Promise<void> {

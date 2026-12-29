@@ -449,7 +449,9 @@ async fn indir(url: &str, hedef: &Path, sha_beklenen: &str) -> Result<(), String
         .map_err(|e| format!("indirme hatası: {e}"))?
         .error_for_status()
         .map_err(|e| format!("indirme yanıtı kötü: {e}"))?;
-    let yari = hedef.with_extension("yari");
+    // Geçici ad: hedefin uzantısını DEĞİŞTİRMEDEN sonuna ek (ui-0.10.63 gibi
+    // noktalı adlarda farklı sürümlerin geçici dosyaları çakışmasın).
+    let yari = yari_yol(hedef);
     let mut dosya = fs::File::create(&yari).map_err(|e| format!("geçici yazma hatası: {e}"))?;
     let mut hasher = Sha256::new();
     let mut toplam: u64 = 0;
@@ -480,19 +482,33 @@ async fn indir(url: &str, hedef: &Path, sha_beklenen: &str) -> Result<(), String
         let _ = fs::remove_file(&yari);
         return Err(format!("SHA256 uyuşmuyor: beklenen {sha_beklenen}, gelen {gercek}"));
     }
-    // atomik yazma: önce .yari, sonra rename (yarım dosya asla kurulamaz)
-    if hedef.exists() {
-        fs::remove_file(hedef).map_err(|e| format!("eski dosya silinemedi: {e}"))?;
+    // atomik yazma: önce .yari, sonra yedekli taşıma (yarım dosya asla
+    // kurulamaz; taşıma hatasında önceki sağlam dosya geri konur)
+    if let Err(e) = crate::util::yerine_koy(&yari, hedef) {
+        let _ = fs::remove_file(&yari);
+        return Err(format!("rename hatası: {e}"));
     }
-    fs::rename(&yari, hedef).map_err(|e| format!("rename hatası: {e}"))?;
     Ok(())
+}
+
+/// Geçici dosya yolu: hedefin uzantısını değiştirmeden sonuna `.yari` ekler.
+fn yari_yol(hedef: &Path) -> std::path::PathBuf {
+    let mut s = hedef.as_os_str().to_os_string();
+    s.push(".yari");
+    std::path::PathBuf::from(s)
 }
 
 // ---------------------------------------------------------------------------
 // ana akış — manifest al + yeni jar varsa indir + kurulumları tazele
 // ---------------------------------------------------------------------------
 
+/// Aynı anda iki senkron (açılış kanalı + başlatma öncesi tazeleme) aynı
+/// geçici dosyalara yazmasın diye süreç içi tek uçuş kilidi.
+static SENKRON_KILIDI: std::sync::OnceLock<tokio::sync::Mutex<()>> = std::sync::OnceLock::new();
+
 pub async fn yazi_senkonize(handle: tauri::AppHandle, hedef_mc: Option<&str>) -> Result<(), String> {
+    let kilit = SENKRON_KILIDI.get_or_init(|| tokio::sync::Mutex::new(()));
+    let _bekci = kilit.lock().await;
     if !core::indirme_url_guvenli(SICAK_URL) {
         return Err("manifest adresi güvenli değil".into());
     }
@@ -514,16 +530,17 @@ pub async fn yazi_senkonize(handle: tauri::AppHandle, hedef_mc: Option<&str>) ->
     }
     // Manifest girdilerini doğrula: güvenli dosya adı (tek bileşen, bilinen
     // YIKIM jar öneki), güvenli URL ve zorunlu 64 hex SHA256.
-    m.mods.retain(|e| girdi_gecerli(e, &["yikimlient-"]));
+    m.mods.retain(|e| girdi_gecerli(e, &["yikimlient-"]) && dosya_uyumlu(&e.mc_version, &e.file));
     m.plus.retain(|e| girdi_gecerli(e, &["yikimplus-"]));
     m.arayuz
         .retain(|e| girdi_gecerli(e, &["yikimconfig-", "yikimcompose-"]));
 
     // Doğrulanmış manifesti diske atomik yaz (kurulum kararları bunu okur).
     let dogrulanmis = serde_json::to_vec(&m).map_err(|e| format!("manifest yazılamadı: {e}"))?;
-    let yari = manifest_yolu().with_extension("yari");
+    let yari = yari_yol(&manifest_yolu());
     fs::write(&yari, &dogrulanmis).map_err(|e| format!("manifest yazma hatası: {e}"))?;
-    fs::rename(&yari, manifest_yolu()).map_err(|e| format!("manifest rename hatası: {e}"))?;
+    crate::util::yerine_koy(&yari, &manifest_yolu())
+        .map_err(|e| format!("manifest rename hatası: {e}"))?;
 
     // Yeni jar'ları indir (dosya yerelde ama sha farklıysa yenile — kötü
     // yayınlamaları da yakalar; aynı dosyaysa eziyet olmaz).
@@ -537,6 +554,7 @@ pub async fn yazi_senkonize(handle: tauri::AppHandle, hedef_mc: Option<&str>) ->
         .chain(m.arayuz.iter().filter(|e| paket_gerekli(e, &surumler)))
         .collect();
     let mut indirilen_adlar: Vec<String> = Vec::new();
+    let mut indirme_eksik = false;
     for e in gerekli_paketler {
         if indirilen_adlar.iter().any(|a| a == &e.file) {
             continue;
@@ -553,6 +571,7 @@ pub async fn yazi_senkonize(handle: tauri::AppHandle, hedef_mc: Option<&str>) ->
         if gerekli {
             if let Err(hata) = indir(&e.url, &hedef, &e.sha256).await {
                 core::yikim_log(format!("sicak: {} indirilemedi — {hata}", e.file));
+                indirme_eksik = true;
                 continue;
             }
             core::yikim_log(format!("sicak: {} indirildi (sha doğrulandı)", e.file));
@@ -561,8 +580,11 @@ pub async fn yazi_senkonize(handle: tauri::AppHandle, hedef_mc: Option<&str>) ->
 
     // ESKİ SÜRÜMLERİ TEMİZLE: her sürüm kendi jar'ını indirdiği için klasör
     // yığın yığın büyüyordu (kullanıcının diskinde üst üste gereksiz dosya).
-    // Manifestte ARTIK OLMAYAN jar'ları sil.
-    temizlenmis_eski_jarlar(&m);
+    // Manifestte ARTIK OLMAYAN jar'ları sil. Yeni jar'lardan biri inemediyse
+    // temizlik yapma: elde güncel jar kalmadan eski jar'lar silinmesin.
+    if !indirme_eksik {
+        temizlenmis_eski_jarlar(&m);
+    }
 
     // Durumu kaydet: son okuma zamanı + çekilen sürüm haritası (teşhis için).
     let mut d = Durum {
@@ -575,7 +597,7 @@ pub async fn yazi_senkonize(handle: tauri::AppHandle, hedef_mc: Option<&str>) ->
     for e in &m.mods {
         d.mods.insert(e.mc_version.clone(), e.mod_version.clone());
     }
-    let _ = fs::write(durum_yolu(), serde_json::to_string(&d).unwrap_or_default());
+    let _ = crate::util::write_json(&durum_yolu(), &d);
 
     // KAYNAKLAR — yenir sistemler buraya bağlanır (şu an 'ui' bilinir).
     // Yeni paket türü eklemek: bu match'e bir kol + özel uygula fonksiyonu.

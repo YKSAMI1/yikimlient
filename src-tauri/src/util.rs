@@ -115,7 +115,29 @@ where
             let mut deneme = 0usize;
             loop {
                 match download_one(&client, &url, &dest, &counter).await {
-                    Ok(()) => break,
+                    Ok(()) => {
+                        // İndirilen dosya BEKLENEN SHA1 ile doğrulanmalı; bozuk
+                        // içerik geçerli sayılmaz, silinip yeniden denenir.
+                        let dogru = match &sha {
+                            Some(expected) => {
+                                verify_sha1_async(dest.clone(), expected.clone()).await
+                            }
+                            None => true,
+                        };
+                        if dogru {
+                            break;
+                        }
+                        let _ = tokio::fs::remove_file(&dest).await;
+                        if deneme >= retries {
+                            failures
+                                .lock()
+                                .unwrap()
+                                .push(format!("{url}: SHA1 doğrulanamadı"));
+                            break;
+                        }
+                        deneme += 1;
+                        crate::core::msleep(300 * deneme as u64);
+                    }
                     Err(e) => {
                         if deneme >= retries {
                             failures.lock().unwrap().push(format!("{url}: {e}"));
@@ -212,11 +234,15 @@ async fn download_one(
 
     let mut stream = resp.bytes_stream();
     let mut yazilan: u64 = 0;
+    // Geçici dosyaya (.yari) yaz, başarıda atomik olarak hedefe taşı. Yarım
+    // kalan indirme hedefte bozuk dosya bırakmaz; hata yolunda temizlenir.
+    let tmp = gecici_yol(dest, ".yari");
+    let mut temizlik = GeciciTemizlik { yol: tmp.clone(), aktif: true };
     // Arabellekli yazma: her pencere parçası (chunk) ayrı bir disk çağrısı
     // yapıyordu; 24 eşzamanlı indirmede bu syscall fırtınasına dönüşüyor ve
     // arka planda (oyun disk/CPU'yu meşgul ederken) belirgin yavaşlık
     // yaratıyor. 256 KB'lik ara bellekle yazmalar ~64 kat seyreldi.
-    let dosya = tokio::fs::File::create(dest).await.map_err(|e| e.to_string())?;
+    let dosya = tokio::fs::File::create(&tmp).await.map_err(|e| e.to_string())?;
     let mut file = tokio::io::BufWriter::with_capacity(256 * 1024, dosya);
     use tokio::io::AsyncWriteExt;
     while let Some(chunk) = stream.next().await {
@@ -224,7 +250,6 @@ async fn download_one(
         yazilan = yazilan.saturating_add(chunk.len() as u64);
         if yazilan > crate::core::MAX_INDIRME_BOYUT {
             drop(file);
-            let _ = tokio::fs::remove_file(dest).await;
             return Err("dosya boyut sınırını aşıyor".into());
         }
         file.write_all(&chunk).await.map_err(|e| e.to_string())?;
@@ -232,7 +257,51 @@ async fn download_one(
         TOTAL_BYTES_WRITTEN.fetch_add(chunk.len() as u64, Ordering::Relaxed);
     }
     file.flush().await.map_err(|e| e.to_string())?;
+    drop(file);
+    yerine_koy(&tmp, dest)?;
+    temizlik.aktif = false;
     Ok(())
+}
+
+/// `hedef` ile aynı klasörde, uzantı değiştirmeden ekli geçici yol.
+fn gecici_yol(hedef: &Path, ek: &str) -> PathBuf {
+    let mut s = hedef.as_os_str().to_os_string();
+    s.push(ek);
+    PathBuf::from(s)
+}
+
+/// Geçici dosyayı başarıda silmeyen, hata/erken dönüşte silen bekçi.
+struct GeciciTemizlik {
+    yol: PathBuf,
+    aktif: bool,
+}
+
+impl Drop for GeciciTemizlik {
+    fn drop(&mut self) {
+        if self.aktif {
+            let _ = std::fs::remove_file(&self.yol);
+        }
+    }
+}
+
+/// Geçici dosyayı hedefe yerleştir (önce yedek, taşıma hatasında geri al).
+pub fn yerine_koy(tmp: &Path, hedef: &Path) -> Result<(), String> {
+    if !hedef.exists() {
+        return std::fs::rename(tmp, hedef).map_err(|e| e.to_string());
+    }
+    let yedek = gecici_yol(hedef, ".yedek");
+    let _ = std::fs::remove_file(&yedek);
+    std::fs::rename(hedef, &yedek).map_err(|e| e.to_string())?;
+    match std::fs::rename(tmp, hedef) {
+        Ok(()) => {
+            let _ = std::fs::remove_file(&yedek);
+            Ok(())
+        }
+        Err(e) => {
+            let _ = std::fs::rename(&yedek, hedef);
+            Err(e.to_string())
+        }
+    }
 }
 
 /// SHA-1 doğrulamasını BLOK havuzunda çalıştır (async iş parçacığını tutmasın).

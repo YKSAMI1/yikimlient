@@ -2489,9 +2489,11 @@ async function fotograftan(root: HTMLElement, tur: Tur, f: File): Promise<void> 
   try {
     const resim = await resimAc(f);
     if (!resim) return;
-    // HAZIR PAFTA: 2:1 oranlı her görsel vanilla 64×32 atlasıdır.
-    const oran = resim.width / Math.max(1, resim.height);
-    const paftaMi = Math.abs(oran - 2) < 0.02 && resim.height >= 32 && resim.height <= 128;
+    // HAZIR PAFTA: yalnız tam 2:1 katları (64×32, 128×64). HD 256×128 gibi
+    // büyük atlaslar kırpma penceresinden geçer; keyfi 2:1 fotoğraflar da
+    // atlas sanılıp noktalı küçültülmesin.
+    const paftaMi =
+      (resim.height === 32 || resim.height === 64) && resim.width === resim.height * 2;
     if (paftaMi) {
       paftaUygula(root, tur, resim);
       return;

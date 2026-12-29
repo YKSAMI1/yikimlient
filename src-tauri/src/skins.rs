@@ -92,12 +92,15 @@ pub fn kitaplik_yaz(kok: &Path, liste: &[SkinKayit]) -> Result<(), String> {
 }
 
 fn atomik_yaz(yol: &Path, veri: &[u8]) -> Result<(), String> {
-    let gecici = yol.with_extension("yari");
+    let mut s = yol.as_os_str().to_os_string();
+    s.push(".yari");
+    let gecici = std::path::PathBuf::from(s);
     std::fs::write(&gecici, veri).map_err(|e| format!("Dosya yazılamadı: {e}"))?;
-    if yol.exists() {
-        let _ = std::fs::remove_file(yol);
+    if let Err(e) = crate::util::yerine_koy(&gecici, yol) {
+        let _ = std::fs::remove_file(&gecici);
+        return Err(format!("Dosya taşınamadı: {e}"));
     }
-    std::fs::rename(&gecici, yol).map_err(|e| format!("Dosya taşınamadı: {e}"))
+    Ok(())
 }
 
 /// Yeni skin kaydı ekler: doğrular, dosyayı yazar, indeksi günceller.

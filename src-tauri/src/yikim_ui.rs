@@ -40,9 +40,11 @@ pub fn aktif_dir() -> Option<PathBuf> {
     let kok = crate::core::app_dir().join("ui");
     let bayt = std::fs::read(kok.join("aktif.json")).ok()?;
     let js: serde_json::Value = serde_json::from_slice(&bayt).ok()?;
-    let klasor = js["klasor"].as_str()?.to_string();
-    if klasor.is_empty() || klasor.contains("..") || klasor.contains('/') {
-        return None; // bozuk kayıt — gömülüye düş
+    let klasor = js["klasor"].as_str()?;
+    // Tek bileşenli güvenli ad (klasör kaçışı / ayrılmış adlar reddedilir).
+    let klasor = crate::core::guvenli_dosya_adi(klasor)?;
+    if klasor.is_empty() {
+        return None; // bozuk kayıt - gömülüye düş
     }
     let yol = kok.join(&klasor);
     if yol.join("index.html").is_file() {
@@ -252,14 +254,15 @@ pub fn sunuc(istek: HttpIstem<Vec<u8>>) -> HttpYanit<Vec<u8>> {
     if yol.is_empty() {
         yol.push_str("index.html");
     }
-    // Güvenlik: yol taşma denemeleri kapıdan geçmez
-    if yol.contains("..") || yol.contains('\\') {
+    // Güvenlik: mutlak yol, sürücü harfi, "..", ters bölü ve geçersiz
+    // bileşenler kapıdan geçmez (ortak güvenli göreli yol çözümü).
+    let Some(goreli) = crate::core::guvenli_goreli_yol(&yol) else {
         return HttpYanit::builder()
             .status(404)
             .header("Content-Type", "text/plain; charset=utf-8")
             .body(b"gecersiz yol".to_vec())
             .unwrap();
-    }
+    };
     // Etkin taban + diğer taban (yarım kalmış sıcak paket için yedek).
     // Eski davranış: seçilen klasörde dosya yoksa 404 dönüyordu; sıcak paket
     // yarım indiğinde sayfa hiç açılmıyor ("UI kaynakları yüklenemedi").
@@ -280,7 +283,7 @@ pub fn sunuc(istek: HttpIstem<Vec<u8>>) -> HttpYanit<Vec<u8>> {
         .find(|p| *p != ana);
 
     for taban in std::iter::once(&ana).chain(yedek.as_ref()) {
-        if let Ok(bayt) = std::fs::read(taban.join(&yol)) {
+        if let Ok(bayt) = std::fs::read(taban.join(&goreli)) {
             return HttpYanit::builder()
                 .status(200)
                 .header("Content-Type", mime(&yol))

@@ -62,7 +62,7 @@ export async function guvenlikAnindaYansit(): Promise<void> {
     row.classList.toggle("active", currentAccount()?.id === id);
     const acc = state.accounts?.find((a) => a.id === id);
     const adAlani = row.querySelector("b");
-    if (acc && adAlani) adAlani.innerHTML = hesapCarpi(acc.id) + acc.name;
+    if (acc && adAlani) adAlani.innerHTML = hesapCarpi(acc.id) + esc(acc.name);
   });
   // `yikim:yetki` yalnız izin/doğrulama gerçekten değiştiyse yayılır. Her
   // olayda yayılsaydı kozmetik sayfası kendini yeniden yükleyip döngü kurardı.
@@ -210,7 +210,7 @@ async function rolTazele(): Promise<void> {
     if (t.dogrulandi && rolYolOnce !== null && rolYolOnce !== t.rolYol) {
       if (t.rolYol) {
         toast(
-          'Çizme izni açıldı ✓ pelerinini ve elıtranı çizebilirsin — Kozmetikler sayfasına geç.',
+          'Çizme izni açıldı ✓ pelerinini ve elitranı çizebilirsin — Kozmetikler sayfasına geç.',
           "ok",
         );
       } else {
@@ -370,7 +370,7 @@ export function hesapCarpi(accId: string): string {
 
 /** Hesap adı + ✕ (tek yerde kullanılsın). */
 export function hesapAdi(acc: { id: string; name: string }): string {
-  return `${hesapCarpi(acc.id)}${acc.name}`;
+  return `${hesapCarpi(acc.id)}${esc(acc.name || "")}`;
 }
 
 /**
@@ -641,9 +641,10 @@ export async function guvenlikKartiCiz(host: HTMLElement): Promise<void> {
         };
       }
       if (kod) toast("Kod alındı — Discord'da /bagla <kod> yaz", "ok");
-      // Kod alındıktan sonra bağlantıyı kendiliğinden yokla. Sayfadan
-      // çıkıldıysa kart DOM'dan düşer; yoklama kendini durdurur.
-      if (!yoklama) {
+      // Kod alındıktan sonra bağlantıyı 3 sn'de bir yokla. Önceki (10 sn'lik)
+      // yoklama varsa kapatıp hızlı aralıkla yeniden kur.
+      if (kod) {
+        guvenlikYoklamayiDurdur();
         yoklama = setInterval(() => {
           if (!host.isConnected || !document.body.contains(host)) {
             guvenlikYoklamayiDurdur();
@@ -687,15 +688,18 @@ export async function guvenlikKartiCiz(host: HTMLElement): Promise<void> {
     } catch (e) {
       if (btn) btn.disabled = false;
       const mesaj = hataMesaji(e);
+      // Tauri, Rust `Err(String)` değerini düz metin reddi olarak iletir;
+      // `e instanceof Error` bu yüzden hep false kalıyordu. Metni normalize et.
+      const ham = String(e ?? "").replace(/^Error:\s*/, "");
       const blok = host.querySelector<HTMLElement>("#gv-olustur-blok");
       // Hesabın şifresi yok → doğrudan oluşturma bloğunu aç.
-      if (e instanceof Error && (e.message.includes("parola_yok") || e.message.includes("neden:parola_yok"))) {
+      if (ham.includes("parola_yok")) {
         if (blok) blok.hidden = false;
         toast(mesaj, "err");
         return;
       }
       // Eski sürümde oluşturulmuş şifre: sıfırlamaya yönlendir.
-      if (e instanceof Error && e.message.includes("eski_parola_sifirla")) {
+      if (ham.includes("eski_parola_sifirla")) {
         sifirlaModalAc(host);
         toast(mesaj, "err");
         return;
@@ -827,7 +831,7 @@ function sifirlaModalAc(host: HTMLElement): void {
     if (kodAlBtn) kodAlBtn.disabled = true;
     try {
       await invoke("cmd_guvenlik_sifirla_istek");
-      toast(" Discord'da /sifirla yazıp DM'e gelen kodu aşağıya yapıştır.", "ok");
+      toast("Discord'da /sifirla yazıp DM'e gelen kodu aşağıya yapıştır.", "ok");
       adim2();
     } catch (e) {
       toast(hataMesaji(e), "err");
@@ -857,8 +861,9 @@ function sifirlaModalAc(host: HTMLElement): void {
     } catch (e) {
       if (btn) btn.disabled = false;
       const mesaj = hataMesaji(e);
+      const ham = String(e ?? "").replace(/^Error:\s*/, "");
       // Kod hatalı/geçersizse kullanıcı yeni kod alsın.
-      if (e instanceof Error && (e.message.includes("kod") || e.message.includes("kilit"))) {
+      if (ham.includes("kod") || ham.includes("kilit")) {
         toast(mesaj + " Yeni kod için Discord'da /sifirla yaz.", "err");
         return;
       }

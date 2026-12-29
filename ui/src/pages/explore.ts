@@ -658,19 +658,23 @@ async function doSearch(query: string): Promise<void> {
   }, `Arama: ${query}`);
 }
 
+/** Dış API metinlerini HTML şablonlarına güvenle basmak için kaçış. */
+const esc = (s: unknown): string =>
+  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
+
 function resultCard(r: SearchResult): HTMLElement {
   const card = el(`
-    <button class="xp-card" data-id="${r.source}:${r.id}">
+    <button class="xp-card" data-id="${esc(r.source)}:${esc(r.id)}">
       <span class="xp-card-icon">${r.icon_url
-        ? `<img src="${r.icon_url}" loading="lazy" draggable="false" onerror="window.__iconFallback && window.__iconFallback(this,'xp-card-icon ph','puzzle')" />`
+        ? `<img src="${esc(r.icon_url)}" loading="lazy" draggable="false" onerror="window.__iconFallback && window.__iconFallback(this,'xp-card-icon ph','puzzle')" />`
         : icon(r.kind === "modpack" ? "box" : "puzzle")}</span>
       <span class="xp-card-body">
-        <span class="xp-card-t">${r.title}</span>
-        <span class="xp-card-a">${r.author || (r.source === "modrinth" ? "Modrinth" : "CurseForge")}</span>
-        <span class="xp-card-d">${r.description}</span>
+        <span class="xp-card-t">${esc(r.title)}</span>
+        <span class="xp-card-a">${esc(r.author || (r.source === "modrinth" ? "Modrinth" : "CurseForge"))}</span>
+        <span class="xp-card-d">${esc(r.description)}</span>
         <span class="xp-card-foot">
           <span class="xp-card-stat">${icon("dl")} ${fmtDownloads(r.downloads)}</span>
-          ${(r.categories || []).slice(0, 3).map((c) => `<span class="xp-tag">${c}</span>`).join("")}
+          ${(r.categories || []).slice(0, 3).map((c) => `<span class="xp-tag">${esc(c)}</span>`).join("")}
         </span>
       </span>
     </button>
@@ -708,17 +712,17 @@ async function buildProject(r: SearchResult): Promise<void> {
       <div class="xp-hero anim-fade-up">
         <div class="xp-hero-icon">
           ${r.icon_url
-            ? `<img src="${r.icon_url}" draggable="false" onerror="window.__iconFallback && window.__iconFallback(this,'xp-hero-icon ph','puzzle')" />`
+            ? `<img src="${esc(r.icon_url)}" draggable="false" onerror="window.__iconFallback && window.__iconFallback(this,'xp-hero-icon ph','puzzle')" />`
             : icon(r.kind === "modpack" ? "box" : "puzzle")}
         </div>
         <div class="xp-hero-main">
-          <div class="xp-hero-kicker">${TUR_AD[r.kind] || r.kind} · ${r.source === "modrinth" ? "Modrinth" : "CurseForge"}</div>
-          <h1 class="xp-hero-title">${r.title}</h1>
-          <p class="xp-hero-sub">${r.description}</p>
+          <div class="xp-hero-kicker">${esc(TUR_AD[r.kind] || r.kind)} · ${r.source === "modrinth" ? "Modrinth" : "CurseForge"}</div>
+          <h1 class="xp-hero-title">${esc(r.title)}</h1>
+          <p class="xp-hero-sub">${esc(r.description)}</p>
           <div class="xp-hero-chips" id="xp-hero-chips">
             <span class="xp-tag">${icon("dl")} ${fmtDownloads(r.downloads)}</span>
-            ${r.author ? `<span class="xp-tag">${r.author}</span>` : ""}
-            ${(r.categories || []).slice(0, 5).map((c) => `<span class="xp-tag">${c}</span>`).join("")}
+            ${r.author ? `<span class="xp-tag">${esc(r.author)}</span>` : ""}
+            ${(r.categories || []).slice(0, 5).map((c) => `<span class="xp-tag">${esc(c)}</span>`).join("")}
           </div>
         </div>
       </div>
@@ -745,7 +749,7 @@ async function buildProject(r: SearchResult): Promise<void> {
             ` : state.instances.length ? `
               <label class="xp-field"><span>Hedef kurulum</span>
                 <select class="input" id="xp-inst">
-                  ${state.instances.map((i) => `<option value="${i.id}">${i.name} · ${i.mod_loader} ${i.mc_version}</option>`).join("")}
+                  ${state.instances.map((i) => `<option value="${esc(i.id)}">${esc(i.name)} · ${esc(i.mod_loader)} ${esc(i.mc_version)}</option>`).join("")}
                 </select>
               </label>
               <div class="xp-two">
@@ -786,10 +790,10 @@ async function buildProject(r: SearchResult): Promise<void> {
         chips.innerHTML = `
           <span class="xp-tag">${icon("dl")} ${fmtDownloads(proje.downloads || r.downloads)}</span>
           ${proje.followers ? `<span class="xp-tag">♥ ${fmtDownloads(proje.followers)}</span>` : ""}
-          ${proje.author ? `<span class="xp-tag">${proje.author}</span>` : ""}
-          ${proje.license ? `<span class="xp-tag">${proje.license}</span>` : ""}
-          ${proje.updated ? `<span class="xp-tag">${proje.updated.slice(0, 10)}</span>` : ""}
-          ${(proje.categories || []).slice(0, 5).map((c) => `<span class="xp-tag">${c}</span>`).join("")}
+          ${proje.author ? `<span class="xp-tag">${esc(proje.author)}</span>` : ""}
+          ${proje.license ? `<span class="xp-tag">${esc(proje.license)}</span>` : ""}
+          ${proje.updated ? `<span class="xp-tag">${esc(proje.updated.slice(0, 10))}</span>` : ""}
+          ${(proje.categories || []).slice(0, 5).map((c) => `<span class="xp-tag">${esc(c)}</span>`).join("")}
         `;
       }
       const body = root.querySelector("#xp-body") as HTMLElement;
@@ -805,7 +809,7 @@ async function buildProject(r: SearchResult): Promise<void> {
         const gal = root.querySelector("#xp-gallery") as HTMLElement;
         (root.querySelector("#xp-gallery-panel") as HTMLElement).hidden = false;
         gal.innerHTML = proje.gallery.map((g) =>
-          `<button class="xp-shot" data-u="${g.url}"><img src="${g.url}" loading="lazy" referrerpolicy="no-referrer" alt="${g.title || ""}" /></button>`
+          `<button class="xp-shot" data-u="${esc(g.url)}"><img src="${esc(g.url)}" loading="lazy" referrerpolicy="no-referrer" alt="${esc(g.title || "")}" /></button>`
         ).join("");
         gal.querySelectorAll(".xp-shot").forEach((b) =>
           b.addEventListener("click", () => lightbox((b as HTMLElement).dataset.u!))
@@ -815,7 +819,7 @@ async function buildProject(r: SearchResult): Promise<void> {
         const lp = root.querySelector("#xp-links-panel") as HTMLElement;
         lp.hidden = false;
         (root.querySelector("#xp-links") as HTMLElement).innerHTML = proje.links
-          .map((l) => `<button class="xp-link" data-u="${l.url}">${l.label} ${icon("globe")}</button>`)
+          .map((l) => `<button class="xp-link" data-u="${esc(l.url)}">${esc(l.label)} ${icon("globe")}</button>`)
           .join("");
         root.querySelectorAll(".xp-link").forEach((b) =>
           b.addEventListener("click", () => openExternal((b as HTMLElement).dataset.u!))
@@ -987,7 +991,7 @@ async function buildProject(r: SearchResult): Promise<void> {
       source: r.source, projectId: r.id, kind: r.kind, loader: "", gameVersion: "",
     });
   } catch (e) {
-    list.innerHTML = `<p class="xp-note">Sürümler alınamadı: ${String(e)}</p>`;
+    list.innerHTML = `<p class="xp-note">Sürümler alınamadı — bağlantını kontrol edip tekrar dene.</p>`;
     return;
   }
 

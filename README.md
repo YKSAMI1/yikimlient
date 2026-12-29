@@ -24,9 +24,7 @@ ve saniyeler içinde açılır. Launcher'ın içinde dev mod jar'ları taşınma
 oyun içi arayüz (YIKIM Plus) ve destek modları GitHub Releases üzerindeki çevrimiçi havuzdan
 sürümüne göre indirilir, SHA-256 ile doğrulanır ve her açılışta otomatik güncellenir.
 
-Arayüz tasarımında **OneClient**'ın sade, akıcı ve zarif dilinden esinlendik. Tasarım
-kararları ve ilham bu yönde olsa da tüm kod, bileşenler, grafikler ve varlıklar YIKIMLient
-için özgün olarak geliştirilmiştir.
+Arayüz, bileşenler, grafikler ve tüm varlıklar YIKIMLient için özgün olarak geliştirilmiştir.
 
 > Ücretsizdir, reklam içermez ve GPL-3.0 lisansıyla açık kaynaktır.
 >
@@ -237,8 +235,4 @@ Oyunu kullanmak için yürürlükteki Minecraft lisans kurallarına uymanız ger
 
 ## Kaynakça ve Teşekkürler
 
-YIKIMLient'ın arayüz tasarımında aşağıdaki açık kaynak projelerin yayımlanmış tasarımlarından yararlanıldı. Bu projeler ve ekipleri YIKIMLient'a katkıda bulunmamıştır; aramızda herhangi bir bağlantı, ortaklık veya onay yoktur. Tasarımlarını herkese açık paylaştıkları için teşekkür ederiz.
-
-- **[Polyfrost](https://github.com/Polyfrost)** — açık kaynak launcher ve kütüphane projeleriyle arayüz tasarımına yön veren ekosistem.
-- **[OneConfig](https://github.com/Polyfrost/OneConfig)** — açık kaynak yapılandırma kütüphanesi; yapılandırma ve mod arayüzü yaklaşımının tasarımında referans alındı.
-- **[OneLauncher / OneClient](https://github.com/Polyfrost/OneLauncher)** — açık kaynak launcher ve istemcisi; YIKIMLient arayüz tasarımında OneClient'ın sade ve akıcı tasarım dilinden esinlenildi. Kod, bileşenler ve grafikler YIKIMLient için özgün olarak geliştirilmiştir.
+YIKIMLient'ın arayüzü, bileşenleri, grafikleri ve tüm varlıkları topluluk için özgün olarak geliştirilmiştir. Kullanılan açık kaynak kütüphaneler (Tauri, Three.js, GSAP, Vite, TypeScript ve diğerleri) kendi lisanslarına tabidir; bu projeler ve ekipleri YIKIMLient'a katkıda bulunmamıştır ve aramızda herhangi bir bağlantı, ortaklık veya onay yoktur.

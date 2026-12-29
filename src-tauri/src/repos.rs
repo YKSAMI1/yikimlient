@@ -1377,24 +1377,41 @@ pub(crate) async fn download_file(url: &str, dest: &std::path::Path, _label: &st
     if total > crate::core::MAX_INDIRME_BOYUT {
         return Err("dosya boyut sınırını aşıyor".into());
     }
+    // Geçici dosyaya yaz, tamamlanınca hedefe atomik taşı (yarım dosya kalmasın).
+    let mut gecici_ad = dest.as_os_str().to_os_string();
+    gecici_ad.push(format!(".{}-{}.yari", std::process::id(), crate::core::now_millis()));
+    let gecici = std::path::PathBuf::from(gecici_ad);
     let mut stream = resp.bytes_stream();
     use futures_util::StreamExt;
     use tokio::io::AsyncWriteExt;
-    // Arabellekli yazma: parça başına disk çağrısı yerine 256 KB'lik ara
-    // bellekle yaz (bkz. `util::download_one` — aynı neden).
-    let mut file =
-        tokio::io::BufWriter::with_capacity(256 * 1024, tokio::fs::File::create(dest).await.map_err(|e| e.to_string())?);
-    let mut yazilan: u64 = 0;
-    while let Some(chunk) = stream.next().await {
-        let chunk = chunk.map_err(|e| e.to_string())?;
-        yazilan = yazilan.saturating_add(chunk.len() as u64);
-        if yazilan > crate::core::MAX_INDIRME_BOYUT {
-            let _ = tokio::fs::remove_file(dest).await;
-            return Err("dosya boyut sınırını aşıyor".into());
+    let yazma: Result<(), String> = async {
+        // Arabellekli yazma: parça başına disk çağrısı yerine 256 KB'lik ara
+        // bellekle yaz (bkz. `util::download_one` — aynı neden).
+        let mut file = tokio::io::BufWriter::with_capacity(
+            256 * 1024,
+            tokio::fs::File::create(&gecici).await.map_err(|e| e.to_string())?,
+        );
+        let mut yazilan: u64 = 0;
+        while let Some(chunk) = stream.next().await {
+            let chunk = chunk.map_err(|e| e.to_string())?;
+            yazilan = yazilan.saturating_add(chunk.len() as u64);
+            if yazilan > crate::core::MAX_INDIRME_BOYUT {
+                return Err("dosya boyut sınırını aşıyor".into());
+            }
+            file.write_all(&chunk).await.map_err(|e| e.to_string())?;
         }
-        file.write_all(&chunk).await.map_err(|e| e.to_string())?;
+        file.flush().await.map_err(|e| e.to_string())?;
+        Ok(())
     }
-    file.flush().await.map_err(|e| e.to_string())?;
+    .await;
+    if let Err(e) = yazma {
+        let _ = tokio::fs::remove_file(&gecici).await;
+        return Err(e);
+    }
+    if let Err(e) = crate::util::yerine_koy(&gecici, dest) {
+        let _ = std::fs::remove_file(&gecici);
+        return Err(e);
+    }
     Ok(())
 }
 

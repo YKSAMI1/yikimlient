@@ -82,12 +82,22 @@ impl Instance {
         write_json(&self.meta_path(), self)
     }
     pub fn load(id: &str) -> Option<Instance> {
+        kimlik_dogrula(id).ok()?;
         read_json(&instances_dir().join(id).join("yikimlient.json"))
             .map(|mut i: Instance| {
                 i.son_sunucu_oku();
                 i
             })
     }
+}
+
+/// Kurulum kimliği doğrulaması: tek klasör adı olmalı; `.`, `..`, ayırıcı,
+/// sürücü ve kaçış denemeleri reddedilir. Kimlik aynı zamanda klasör adıdır.
+pub fn kimlik_dogrula(id: &str) -> Result<(), String> {
+    if id == "." || id == ".." || crate::core::guvenli_dosya_adi(id).is_none() {
+        return Err("geçersiz kurulum kimliği".into());
+    }
+    Ok(())
 }
 
 /// Kurulum kimliği (id) ve klasör adı için güvenli metin.
@@ -207,6 +217,7 @@ pub fn create(mut inst: Instance) -> Result<Instance, String> {
     if inst.id.is_empty() {
         inst.id = bos_kimlik(&slug(&inst.name));
     }
+    kimlik_dogrula(&inst.id)?;
     if inst.created_at == 0 {
         inst.created_at = crate::core::now_millis();
     }
@@ -222,6 +233,7 @@ pub fn create(mut inst: Instance) -> Result<Instance, String> {
 }
 
 pub fn delete(id: &str) -> Result<(), String> {
+    kimlik_dogrula(id)?;
     let dir = instances_dir().join(id);
     if dir.exists() {
         std::fs::remove_dir_all(&dir).map_err(|e| e.to_string())?;

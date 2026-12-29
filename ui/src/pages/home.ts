@@ -1,4 +1,4 @@
-import { $, currentAccount, el, fileSrc, fmtDuration, headAttrs, headUrl, icon, invoke, lamp, launch, navigate, openLoginModal, state, toast } from "../main";
+import { $, currentAccount, el, fileSrc, fmtDuration, headAttrs, headUrl, icon, invoke, kacisHtml, lamp, launch, navigate, openLoginModal, state, toast } from "../main";
 import { hesapCarpi } from "../guvenlik";
 import { enterRows, switchPress } from "../motion";
 import { sahneGetir, sahneKapat } from "../sahne/karakter";
@@ -62,7 +62,7 @@ function impHome(root: HTMLElement): void {
         <div class="imp-banner${sel?.cover ? " kapakli" : ""}"${sel?.cover ? ` style="background-image:url('${fileSrc(sel.cover)}')"` : ""}>
           <div class="vitrin"><canvas id="sahne-arka" class="sahne-arka"></canvas><canvas id="sahne-katman"></canvas></div>
           <button class="imp-ad-chip" id="i-ad" title="Hesap yönetimi">
-            ${acc?.name ? `<img src="${headUrl(acc)}" alt="" draggable="false" ${headAttrs(acc)}><b>${hesapCarpi(acc.id)}${acc.name}</b><small>hesabı yönet</small>` : `<b>hesap yok</b><small>giriş yap</small>`}
+            ${acc?.name ? `<img src="${headUrl(acc)}" alt="" draggable="false" ${headAttrs(acc)}><b>${hesapCarpi(acc.id)}${kacisHtml(acc.name)}</b><small>hesabı yönet</small>` : `<b>hesap yok</b><small>giriş yap</small>`}
           </button>
           ${sel ? `<button class="imp-buyut" id="i-menu" title="${sel.name}">${icon("gear")}</button>` : ""}
         </div>
@@ -234,7 +234,7 @@ function modernHome(root: HTMLElement): void {
       <div class="md-main">
         <div class="md-stage-head">
           <span class="md-kicker">YIKIM Lient · Modern</span>
-          <h1>${acc ? `${hesapCarpi(acc.id)}${acc.name}` : "Hoş geldin"}</h1>
+          <h1>${acc ? `${hesapCarpi(acc.id)}${kacisHtml(acc.name)}` : "Hoş geldin"}</h1>
           <p>${art.ad} — ${art.etiket}</p>
           <button class="md-scene" id="md-scene" title="Sahneyi değiştir">
             ${icon("image")} <span>Sahneyi değiştir</span>
@@ -303,7 +303,7 @@ function modernHome(root: HTMLElement): void {
           ${acc
             ? `<img src="${headUrl(acc)}" alt="" draggable="false" ${headAttrs(acc)} />`
             : `<span class="md-acc-ph">${icon("user")}</span>`}
-          <span>${acc ? `${hesapCarpi(acc.id)}${acc.name}` : "Giriş yap"}</span>
+          <span>${acc ? `${hesapCarpi(acc.id)}${kacisHtml(acc.name)}` : "Giriş yap"}</span>
         </button>
         <span class="md-dot" data-durum="${launch.activeId ? "oyun" : "hazir"}"></span>
         <span class="md-hint">${launch.activeId
@@ -439,7 +439,7 @@ export function renderHome(root: HTMLElement): void {
       <div class="vitrin" aria-label="Karakter vitrini">
         <canvas id="sahne-arka" class="sahne-arka"></canvas>
         <canvas id="sahne-katman"></canvas>
-        <div class="vitrin-isim">${acc ? `${acc.name} — SAHNE` : "SAHNE"}</div>
+        <div class="vitrin-isim">${acc ? `${kacisHtml(acc.name)} — SAHNE` : "SAHNE"}</div>
       </div>
       <div class="hero-content">
         ${sel ? `

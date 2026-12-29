@@ -493,6 +493,10 @@ export class Sahne {
         // girmesin. Aksi halde orta tusla dondururken sayfa kayiyor ve
         // karakter duzgun donmuyordu. Chrome autoscroll'u mousedown'in
         // varsayilan davranisiyla baslatir → mousedown + auxclick birlikte.
+        // ORTA/SAG TUS: tarayicinin "kaydirma imleci" (autoscroll) ve baglam
+        // menusu devreye girmesin. Aksi halde orta tusla dondururken sayfa
+        // kayiyor ve karakter duzgun donmuyordu. `mousedown` da yakalanir:
+        // Chrome autoscroll'u mousedown'in varsayilan davranisiyla baslatir.
         this.fareEngel = (e: MouseEvent): void => {
             if (e.button === 1) e.preventDefault();
         };
@@ -500,15 +504,6 @@ export class Sahne {
         canvas.addEventListener("mousedown", this.fareEngel);
         canvas.addEventListener("auxclick", this.fareEngel);
         canvas.addEventListener("contextmenu", this.baglamEngel);
-        // ORTA/SAG TUS: tarayicinin "kaydirma imleci" (autoscroll) ve baglam
-        // menusu devreye girmesin. Aksi halde orta tusla dondururken sayfa
-        // kayiyor ve karakter duzgun donmuyordu. `mousedown` da yakalanir:
-        // Chrome autoscroll'u mousedown'in varsayilan davranisiyla baslatir.
-        this.fareEngel = (e: MouseEvent) => {
-            if (e.button === 1) {
-                e.preventDefault();
-            }
-        };
         // Tekerlek: karaktere yaklaş / uzaklaş (sayfa kaymasın diye preventDefault).
         this.tekerlek = (e: WheelEvent) => {
             e.preventDefault();

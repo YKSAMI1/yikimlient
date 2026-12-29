@@ -195,8 +195,12 @@ pub async fn cmd_get_state() -> Result<StateResponse, String> {
 #[tauri::command]
 pub async fn cmd_save_settings(
     app: AppHandle,
-    config: YikimConfig,
+    mut config: YikimConfig,
 ) -> Result<YikimConfig, String> {
+    // Aralık doğrulaması: 0 eşzamanlılık indirme motorunu panikletir, aşırı
+    // RAM değeri oyunu açamaz hale getirir.
+    config.download_concurrency = config.download_concurrency.clamp(1, 32);
+    config.default_ram_mb = config.default_ram_mb.clamp(512, 65536);
     config.save()?;
     // Köprü: tema her kurulumun .yikim/theme.json'ına yazılır — oyun açıkken bile
     // YikimTheme.sync() mtime'ı izlediği için renkler anında oyuna yansır.
@@ -1682,6 +1686,12 @@ pub async fn cmd_add_offline_account(name: String) -> Result<SanitizedAccount, S
     if name.len() < 3 {
         return Err("isim en az 3 karakter olmalı".into());
     }
+    // Minecraft kullanıcı adı kuralı: 3-16 karakter, yalnız ASCII harf/rakam/_.
+    // Arayüz hesap adını HTML şablonlarına basıyor; kural hem oyun uyumu hem
+    // de HTML enjeksiyonunu kaynağında engeller.
+    if name.len() > 16 || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+        return Err("İsim 3-16 karakter olmalı; yalnız harf, sayı ve _ kullanılabilir".into());
+    }
     let acc = auth::offline_account(&name);
     let mut list = load_accounts();
     list.retain(|a| a.id != acc.id);
@@ -2142,7 +2152,7 @@ pub async fn cmd_pick_instance_icon(app: AppHandle, instance_id: String) -> Resu
             let _ = tx.send(path.map(|p| p.to_string()));
         });
     let picked = rx.recv().ok().flatten().ok_or("seçim iptal edildi")?;
-    let inst = Instance::load(&instance_id).ok_or("kurulum yok")?;
+    let inst = Instance::load(&instance_id).ok_or("kurulum bulunamadı")?;
     let dest = core::ensure_subdir(&inst.dir(), "media").join("icon.png");
     copy_image_to(&picked, &dest, 256)?;
     instances::update(&instance_id, |i| i.icon = dest.to_string_lossy().to_string())
@@ -2161,7 +2171,7 @@ pub async fn cmd_pick_instance_cover(app: AppHandle, instance_id: String) -> Res
             let _ = tx.send(path.map(|p| p.to_string()));
         });
     let picked = rx.recv().ok().flatten().ok_or("seçim iptal edildi")?;
-    let inst = Instance::load(&instance_id).ok_or("kurulum yok")?;
+    let inst = Instance::load(&instance_id).ok_or("kurulum bulunamadı")?;
     let lower = picked.to_lowercase();
     let is_video = lower.ends_with(".mp4") || lower.ends_with(".webm");
     let is_gif = lower.ends_with(".gif");
@@ -2341,7 +2351,7 @@ pub async fn cmd_resolve_mod_icons(filenames: Vec<String>) -> Result<std::collec
 /// Kurulumdaki modların güncellemelerini Modrinth'ten sor (hash ile).
 #[tauri::command]
 pub async fn cmd_check_mod_updates(instance_id: String) -> Result<Vec<repos::ModGuncelleme>, String> {
-    let inst = Instance::load(&instance_id).ok_or("kurulum yok")?;
+    let inst = Instance::load(&instance_id).ok_or("kurulum bulunamadı")?;
     Ok(repos::mod_guncellemeleri(&inst).await)
 }
 
@@ -2354,7 +2364,7 @@ pub async fn cmd_update_mod(
     url: String,
     yeni_ad: String,
 ) -> Result<String, String> {
-    let inst = Instance::load(&instance_id).ok_or("kurulum yok")?;
+    let inst = Instance::load(&instance_id).ok_or("kurulum bulunamadı")?;
     core::kurulum_log(
         &handle,
         &inst.id,
@@ -2369,7 +2379,7 @@ pub async fn cmd_update_mod(
 /// yine denenir; sonuçta kaç tanesinin başarıldığı döner.
 #[tauri::command]
 pub async fn cmd_update_all_mods(handle: AppHandle, instance_id: String) -> Result<serde_json::Value, String> {
-    let inst = Instance::load(&instance_id).ok_or("kurulum yok")?;
+    let inst = Instance::load(&instance_id).ok_or("kurulum bulunamadı")?;
     let liste = repos::mod_guncellemeleri(&inst).await;
     if liste.is_empty() {
         return Ok(serde_json::json!({ "toplam": 0, "basarili": 0, "hata": 0, "bos": true }));
@@ -2511,7 +2521,7 @@ pub struct UiMod {
 
 #[tauri::command]
 pub async fn cmd_list_mods(instance_id: String) -> Result<Vec<UiMod>, String> {
-    let inst = Instance::load(&instance_id).ok_or("kurulum yok")?;
+    let inst = Instance::load(&instance_id).ok_or("kurulum bulunamadı")?;
     let mut out = Vec::new();
     let scan = |dir: &std::path::Path, enabled: bool| -> Vec<UiMod> {
         let mut v = Vec::new();
@@ -2682,7 +2692,7 @@ fn icon_cache_name(url: &str) -> String {
 
 #[tauri::command]
 pub async fn cmd_toggle_mod(instance_id: String, filename: String, enabled: bool) -> Result<(), String> {
-    let inst = Instance::load(&instance_id).ok_or("kurulum yok")?;
+    let inst = Instance::load(&instance_id).ok_or("kurulum bulunamadı")?;
     // TEK mekanizma: mods/<ad>.jar ↔ mods/<ad>.jar.disabled
     // filename UI'dan gelir: "ad.jar" (açık) veya "ad.jar.disabled" (kapalı)
     // ÖNCE .jar.disabled, SONRA .jar suffix'ini temizle → base = "ad" (uzantısız)
@@ -2716,7 +2726,7 @@ pub async fn cmd_toggle_mod(instance_id: String, filename: String, enabled: bool
 
 #[tauri::command]
 pub async fn cmd_delete_mod(instance_id: String, filename: String) -> Result<(), String> {
-    let inst = Instance::load(&instance_id).ok_or("kurulum yok")?;
+    let inst = Instance::load(&instance_id).ok_or("kurulum bulunamadı")?;
     let base = filename
         .strip_suffix(".disabled")
         .map(str::to_string)
@@ -2736,13 +2746,13 @@ pub async fn cmd_delete_mod(instance_id: String, filename: String) -> Result<(),
 
 #[tauri::command]
 pub async fn cmd_open_mods_folder(instance_id: String) -> Result<(), String> {
-    let inst = Instance::load(&instance_id).ok_or("kurulum yok")?;
+    let inst = Instance::load(&instance_id).ok_or("kurulum bulunamadı")?;
     open::that(inst.mods_dir()).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 pub async fn cmd_open_instance_folder(instance_id: String) -> Result<(), String> {
-    let inst = Instance::load(&instance_id).ok_or("kurulum yok")?;
+    let inst = Instance::load(&instance_id).ok_or("kurulum bulunamadı")?;
     open::that(inst.dir()).map_err(|e| e.to_string())
 }
 
@@ -2774,7 +2784,7 @@ pub async fn cmd_list_content_files(
     instance_id: String,
     kind: String,
 ) -> Result<Vec<UiContentFile>, String> {
-    let inst = Instance::load(&instance_id).ok_or("kurulum yok")?;
+    let inst = Instance::load(&instance_id).ok_or("kurulum bulunamadı")?;
     let dir = content_dir(&inst, &kind)?;
     let mut out = Vec::new();
     if let Ok(entries) = std::fs::read_dir(&dir) {
@@ -2857,7 +2867,9 @@ fn try_extract_pack_icon(zip_path: &std::path::Path, out: &std::path::Path) {
                 found = Some(i);
                 break;
             }
-            if found.is_none() && !fname[1..].contains('/') && fname.to_lowercase().ends_with(".png") {
+            // Kök seviyedeki png: byte dilimi yerine karakter güvenli kontrol
+            // (çok baytlı UTF-8 ilk karakterde `fname[1..]` panikletirdi).
+            if found.is_none() && !fname.contains('/') && fname.to_lowercase().ends_with(".png") {
                 found = Some(i);
             }
         }
@@ -2881,7 +2893,7 @@ pub async fn cmd_add_content_file(
     kind: String,
 ) -> Result<(), String> {
     use tauri_plugin_dialog::DialogExt;
-    let inst = Instance::load(&instance_id).ok_or("kurulum yok")?;
+    let inst = Instance::load(&instance_id).ok_or("kurulum bulunamadı")?;
     let dir = content_dir(&inst, &kind)?;
     let _ = std::fs::create_dir_all(&dir);
     let is_world = kind == "saves";
@@ -2943,7 +2955,7 @@ pub async fn cmd_add_content_path(
     kind: String,
     path: String,
 ) -> Result<(), String> {
-    let inst = Instance::load(&instance_id).ok_or("kurulum yok")?;
+    let inst = Instance::load(&instance_id).ok_or("kurulum bulunamadı")?;
     let src = std::path::PathBuf::from(&path);
     if !src.exists() {
         return Err("dosya bulunamadı".into());
@@ -3052,13 +3064,13 @@ pub async fn cmd_route_dropped(path: String) -> Result<String, String> {
     kind: String,
     name: String,
 ) -> Result<(), String> {
-    let inst = Instance::load(&instance_id).ok_or("kurulum yok")?;
+    let inst = Instance::load(&instance_id).ok_or("kurulum bulunamadı")?;
     let dir = content_dir(&inst, &kind)?;
-    let p = dir.join(&name);
-    // isim kaçışını engelle: sadece doğrudan alt öğe silinebilir
-    if p.parent() != Some(dir.as_path()) {
+    // isim kaçışını engelle: tek dosya adı, "." / ".." yok
+    if name == "." || name == ".." || core::guvenli_dosya_adi(&name).is_none() {
         return Err("geçersiz dosya adı".into());
     }
+    let p = dir.join(&name);
     if p.is_dir() {
         std::fs::remove_dir_all(&p).map_err(|e| e.to_string())
     } else {
@@ -3069,7 +3081,7 @@ pub async fn cmd_route_dropped(path: String) -> Result<String, String> {
 /// İçerik klasörünü dosya yöneticisinde aç.
 #[tauri::command]
 pub async fn cmd_open_content_folder(instance_id: String, kind: String) -> Result<(), String> {
-    let inst = Instance::load(&instance_id).ok_or("kurulum yok")?;
+    let inst = Instance::load(&instance_id).ok_or("kurulum bulunamadı")?;
     let dir = content_dir(&inst, &kind)?;
     let _ = std::fs::create_dir_all(&dir);
     open::that(dir).map_err(|e| e.to_string())
@@ -3134,7 +3146,7 @@ pub async fn cmd_repos_install(
     project_id: String,
     version_id: Option<String>,
 ) -> Result<String, String> {
-    let inst = Instance::load(&instance_id).ok_or("kurulum yok")?;
+    let inst = Instance::load(&instance_id).ok_or("kurulum bulunamadı")?;
     repos::install_mod_into(&app, &source, &project_id, version_id.as_deref(), &inst, &inst.mods_dir()).await
 }
 
@@ -3144,17 +3156,24 @@ pub async fn cmd_repos_install(
 static KURULUM_KILIDI: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<String>>> =
     std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashSet::new()));
 
-fn kilidi_al(anahtar: &str) -> Result<(), String> {
-    let mut k = KURULUM_KILIDI.lock().unwrap();
-    if !k.insert(anahtar.to_string()) {
-        return Err(format!("paket_zaten_kuruluyor:{anahtar}"));
+/// Kilit bekçisi: fonksiyon `?` ile erken dönse ya da paniklese bile kilit
+/// `Drop` ile bırakılır (elle `kilidi_birak` unutulmaz).
+struct KilitBekcisi(String);
+
+impl Drop for KilitBekcisi {
+    fn drop(&mut self) {
+        if let Ok(mut k) = KURULUM_KILIDI.lock() {
+            k.remove(&self.0);
+        }
     }
-    Ok(())
 }
 
-fn kilidi_birak(anahtar: &str) {
-    let mut k = KURULUM_KILIDI.lock().unwrap();
-    k.remove(anahtar);
+fn kilidi_al(anahtar: &str) -> Result<KilitBekcisi, String> {
+    let mut k = KURULUM_KILIDI.lock().map_err(|_| "kurulum kilidi kilitli kaldı".to_string())?;
+    if !k.insert(anahtar.to_string()) {
+        return Err("Bu paket zaten kuruluyor — lütfen bitmesini bekle.".into());
+    }
+    Ok(KilitBekcisi(anahtar.to_string()))
 }
 
 /// Mod paketi kur: yeni instance üretir, paketi açar, dosyaları indirir.
@@ -3184,7 +3203,7 @@ pub async fn cmd_install_pack_files(
     };
     // aynı paket aynı anda iki kez kurulmasın (farklı paketler serbest)
     let kilit = format!("{source}:{project_id}");
-    kilidi_al(&kilit)?;
+    let _kilit_bekcisi = kilidi_al(&kilit)?;
     // önce dizinleri oluştur ki installer yazabilsin
     instances::create(inst.clone())?;
     // paket logosunu media/icon.png'ye indir (aranabilirse)
@@ -3259,7 +3278,6 @@ pub async fn cmd_install_pack_files(
         }
     }
     .await;
-    kilidi_birak(&kilit);
     sonuc
 }
 
@@ -3278,13 +3296,13 @@ pub async fn cmd_update_pack(
     project_id: String,
     version_id: String,
 ) -> Result<Instance, String> {
-    let mut inst = Instance::load(&instance_id).ok_or("kurulum yok")?;
+    let mut inst = Instance::load(&instance_id).ok_or("kurulum bulunamadı")?;
     let beklenen = format!("{source}:{project_id}");
     if inst.source_pack.as_deref() != Some(beklenen.as_str()) {
         return Err("bu kurulum seçilen mod paketine ait değil".into());
     }
     let kilit = beklenen;
-    kilidi_al(&kilit)?;
+    let _kilit_bekcisi = kilidi_al(&kilit)?;
     let _oncelik = core::OncelikMuafiyeti::yukselt();
     let sonuc = async {
         repos::install_modpack(&app, &instance_id, &source, &project_id, &version_id, &mut inst).await?;
@@ -3299,7 +3317,6 @@ pub async fn cmd_update_pack(
         Ok(inst.clone())
     }
     .await;
-    kilidi_birak(&kilit);
     sonuc
 }
 
@@ -3396,7 +3413,7 @@ pub async fn cmd_import_pack_file(
     };
     // aynı paket dosyası aynı anda iki kez açılmasın
     let kilit = format!("dosya:{}", p.display());
-    kilidi_al(&kilit)?;
+    let _kilit_bekcisi = kilidi_al(&kilit)?;
     instances::create(inst.clone())?;
     let kimlik = inst.id.clone();
     // Yerel paket kurulumu da arka planda aynı CPU açlığına uğruyor — öne çıkar.
@@ -3443,7 +3460,6 @@ pub async fn cmd_import_pack_file(
         }
     }
     .await;
-    kilidi_birak(&kilit);
     sonuc
 }
 
@@ -3457,7 +3473,7 @@ pub async fn cmd_repos_install_content(
     version_id: String,
     kind: String,
 ) -> Result<(), String> {
-    let inst = Instance::load(&instance_id).ok_or("kurulum yok")?;
+    let inst = Instance::load(&instance_id).ok_or("kurulum bulunamadı")?;
     let versions = repos::versions_for(&source, &project_id, &kind, "", &inst.mc_version).await?;
     let version = if version_id.is_empty() {
         versions.first().ok_or("paket sürümü yok")?
@@ -3465,34 +3481,48 @@ pub async fn cmd_repos_install_content(
         versions.iter().find(|v| v.id == version_id).ok_or("paket sürümü yok")?
     };
     let file = version.files.first().ok_or("paket dosyası yok")?;
-    let tmp = crate::core::app_dir().join("tmp-content-download");
-    let _ = std::fs::remove_dir_all(&tmp);
+    // API'den gelen dosya adı güvenli tek bileşen olmalı (yol kaçışı yok).
+    let dosya_adi = core::guvenli_dosya_adi(&file.filename)
+        .ok_or_else(|| "paket dosya adı geçersiz".to_string())?;
+    if !matches!(kind.as_str(), "resourcepack" | "shader" | "datapack" | "world") {
+        return Err("geçersiz içerik türü".into());
+    }
+    // Çağrı başına benzersiz geçici klasör (eşzamanlı kurulumlar birbirini bozmasın).
+    let tmp = crate::core::app_dir().join(format!(
+        "tmp-content-{}-{}",
+        std::process::id(),
+        crate::core::now_millis()
+    ));
     std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
-    let dest_file = tmp.join(&file.filename);
+    let dest_file = tmp.join(&dosya_adi);
     repos::download_file(&file.url, &dest_file, "content").await?;
     let inst_dir = inst.dir();
     let result: Result<(), String> = match kind.as_str() {
         "resourcepack" => {
             let d = inst_dir.join("resourcepacks");
             std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
-            std::fs::copy(&dest_file, d.join(&file.filename)).map(|_| ()).map_err(|e| e.to_string())
+            std::fs::copy(&dest_file, d.join(&dosya_adi)).map(|_| ()).map_err(|e| e.to_string())
         }
         "shader" => {
             let d = inst_dir.join("shaderpacks");
             std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
-            std::fs::copy(&dest_file, d.join(&file.filename)).map(|_| ()).map_err(|e| e.to_string())
+            std::fs::copy(&dest_file, d.join(&dosya_adi)).map(|_| ()).map_err(|e| e.to_string())
         }
         "datapack" => {
             let d = inst_dir.join("datapacks");
             std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
-            std::fs::copy(&dest_file, d.join(&file.filename)).map(|_| ()).map_err(|e| e.to_string())
+            std::fs::copy(&dest_file, d.join(&dosya_adi)).map(|_| ()).map_err(|e| e.to_string())
         }
         "world" => {
             // dünya zip'i (level.dat kökte) → saves/<ad>/ altına aç
-            let world_name = file.filename.trim_end_matches(".zip").to_string();
-            let d = inst_dir.join("saves").join(&world_name);
-            std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
-            unzip_to_dir(&dest_file, &d)
+            let world_name = dosya_adi.trim_end_matches(".zip").to_string();
+            if world_name.is_empty() || core::guvenli_dosya_adi(&world_name).is_none() {
+                Err("dünya adı geçersiz".into())
+            } else {
+                let d = inst_dir.join("saves").join(&world_name);
+                std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+                unzip_to_dir(&dest_file, &d)
+            }
         }
         _ => Err("geçersiz içerik türü".into()),
     };
@@ -3908,7 +3938,7 @@ pub async fn cmd_export_yikimpack(
     secenek: Option<ExportSecenekJson>,
 ) -> Result<String, String> {
     use repos::{pack_adim_k, ADIM_MODLAR, ADIM_OVERRIDE, ADIM_HAZIR};
-    let inst = Instance::load(&instance_id).ok_or("kurulum yok")?;
+    let inst = Instance::load(&instance_id).ok_or("kurulum bulunamadı")?;
     // Paylaşım/aktarma da bir kurulum gibi ilerleme gösterir: kimlik = kurulum.
     let kimlik = format!("aktar:{}", inst.id);
     let s = secenek.unwrap_or(ExportSecenekJson {
@@ -4047,7 +4077,7 @@ pub(crate) async fn launch_instance_ici(
     server: Option<String>,
     pencereyi_gizle: bool,
 ) -> Result<LaunchResponse, String> {
-    let mut inst = Instance::load(&instance_id).ok_or("kurulum yok")?;
+    let mut inst = Instance::load(&instance_id).ok_or("kurulum bulunamadı")?;
     // MERKEZİ seçili hesap (süreç-içi `--hesap` geçersiz kılması dahil)
     let account = secili_hesap()?;
 
@@ -4671,7 +4701,7 @@ fn push_log_file(
 /// döndürdüğü (latest.log + *.log.gz) oturumlar. En yeniden eskiye sıralı.
 #[tauri::command]
 pub async fn cmd_list_logs(instance_id: String) -> Result<Vec<LogFileInfo>, String> {
-    let inst = Instance::load(&instance_id).ok_or("kurulum yok")?;
+    let inst = Instance::load(&instance_id).ok_or("kurulum bulunamadı")?;
     let dir = inst.dir();
     let mut out: Vec<LogFileInfo> = Vec::new();
 
@@ -4708,7 +4738,7 @@ pub async fn cmd_list_logs(instance_id: String) -> Result<Vec<LogFileInfo>, Stri
 /// Bir log dosyasının içeriğini oku (.gz olanları açarak).
 #[tauri::command]
 pub async fn cmd_read_log(instance_id: String, file_id: String) -> Result<String, String> {
-    let inst = Instance::load(&instance_id).ok_or("kurulum yok")?;
+    let inst = Instance::load(&instance_id).ok_or("kurulum bulunamadı")?;
     // güvenlik: yalnızca bilinen ad yapısındaki dosyalar, yol geçişi yok
     if file_id.contains('/') || file_id.contains('\\') || file_id.contains("..") {
         return Err("geçersiz log dosyası".into());

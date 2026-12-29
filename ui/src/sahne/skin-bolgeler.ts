@@ -147,15 +147,17 @@ export function kartParcalari(slim: boolean): KartParca[] {
     },
     {
       ad: "sag-kol", x: kolX, y: 8,
-      on: { x: 44, y: 20, w: kol, h: 12 }, yan: { x: 44 + kol, y: 20, w: kol, h: 12 },
+      // Yan yüz derinliği her iki modelde de 4 px'tir; slim yalnız ön/arka
+      // genişliğini 3'e düşürür (vanilla atlasında yan dilim 4 px).
+      on: { x: 44, y: 20, w: kol, h: 12 }, yan: { x: 44 + kol, y: 20, w: 4, h: 12 },
       yanGorunur: false,
-      ust: { x: 44, y: 36, w: kol, h: 12 }, ustYan: { x: 44 + kol, y: 36, w: kol, h: 12 },
+      ust: { x: 44, y: 36, w: kol, h: 12 }, ustYan: { x: 44 + kol, y: 36, w: 4, h: 12 },
     },
     {
       ad: "sol-kol", x: solKolX, y: 8,
-      on: { x: 36, y: 52, w: kol, h: 12 }, yan: { x: 36 + kol, y: 52, w: kol, h: 12 },
+      on: { x: 36, y: 52, w: kol, h: 12 }, yan: { x: 36 + kol, y: 52, w: 4, h: 12 },
       yanGorunur: true,
-      ust: { x: 52, y: 52, w: kol, h: 12 }, ustYan: { x: 52 + kol, y: 52, w: kol, h: 12 },
+      ust: { x: 52, y: 52, w: kol, h: 12 }, ustYan: { x: 52 + kol, y: 52, w: 4, h: 12 },
     },
     {
       ad: "kafa", x: govdeX, y: 0,

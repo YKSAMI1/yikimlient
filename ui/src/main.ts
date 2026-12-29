@@ -621,6 +621,11 @@ export function setupShell(): void {
   enterRows(Array.from(document.querySelectorAll(".rail-item")));
 }
 
+/** HTML kaçışı: kullanıcı/API kaynaklı metinleri şablona güvenle bas. */
+export function kacisHtml(s: unknown): string {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
+}
+
 export function renderAccountPill(): void {
   // Sol rayın en altındaki hesap bloğu (kurulum sayısı gösterilmez)
   const pill = $("#rail-account");
@@ -632,7 +637,7 @@ export function renderAccountPill(): void {
   }
   pill.innerHTML = `
     <img class="ra-head" src="${headUrl(acc)}" draggable="false" ${headAttrs(acc)} />
-    <span class="ra-name">${hesapCarpi(acc.id)}${acc.name}</span>
+    <span class="ra-name">${hesapCarpi(acc.id)}${kacisHtml(acc.name)}</span>
     <span class="pa-dot on"></span>`;
 }
 
@@ -1375,7 +1380,7 @@ async function checkForUpdate(): Promise<void> {
         <h2>Güncelleme Var</h2>
         <div class="sub">YIKIMLient <b>v${update.version}</b> hazır. Değişiklik notları:</div>
         <div style="margin:12px 0; max-height:160px; overflow-y:auto; user-select:text; color:var(--text-dim); font-size:12.5px; line-height:1.55">
-          ${(update.body || "Değişiklik notu yok.").split("\n").map((l: string) => `<div>${l}</div>`).join("")}
+          ${(update.body || "Değişiklik notu yok.").split("\n").map((l: string) => `<div>${kacisHtml(l)}</div>`).join("")}
         </div>
         <p class="gv-mini" style="margin:0 0 10px; color:var(--text-dim); line-height:1.6">
           Bu kurulum <b>${rpm ? ".rpm" : ".deb"}</b> paketiyle yapıldı. Paket yöneticisi
@@ -1411,7 +1416,7 @@ async function checkForUpdate(): Promise<void> {
       <h2>${baslik}</h2>
       <div class="sub">${aciklama}</div>
       <div style="margin:12px 0; max-height:180px; overflow-y:auto; user-select:text; color:var(--text-dim); font-size:12.5px; line-height:1.55">
-        ${(update.body || "Değişiklik notu yok.").split("\n").map((l: string) => `<div>${l}</div>`).join("")}
+        ${(update.body || "Değişiklik notu yok.").split("\n").map((l: string) => `<div>${kacisHtml(l)}</div>`).join("")}
       </div>
       <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:6px">
         ${zorunlu ? "" : `<button class="btn ghost" id="upd-later">Sonra</button>`}

@@ -1,4 +1,4 @@
-import { currentAccount, headAttrs, headUrl, icon, invoke, aktifHesapAdi, fileSrc, openModal, openLoginModal, state, toast, applyWorld, refreshState, openPath, openExternal, navigate } from "../main";
+import { currentAccount, headAttrs, headUrl, icon, invoke, aktifHesapAdi, fileSrc, kacisHtml, openModal, openLoginModal, state, toast, applyWorld, refreshState, openPath, openExternal, navigate } from "../main";
 import { guvenlikKartiCiz, guvenlikYoklamayiDurdur, hesapCarpi } from "../guvenlik";
 import { SAHNE_ARTLARI, sahneArkaCiz, rastgeleSahne } from "../sahne/arkaplan";
 
@@ -108,7 +108,7 @@ function hesapDegisimDinle(): void {
       // ✕ işareti hesap bazlı: yeni özete göre satır da tazelensin
       const ad = state.accounts?.find((a) => a.id === id);
       const adAlani = row.querySelector("b");
-      if (ad && adAlani) adAlani.innerHTML = `${hesapCarpi(id)}${ad.name}`;
+      if (ad && adAlani) adAlani.innerHTML = `${hesapCarpi(id)}${kacisHtml(ad.name)}`;
     });
   });
 }
@@ -156,7 +156,7 @@ export function renderSettings(root: HTMLElement): void {
           <div class="acc-row ${active ? "active" : ""}" data-id="${a.id}">
             <img class="acc-head" src="${headUrl(a)}" ${headAttrs(a)} draggable="false" />
             <div class="acc-info">
-              <b>${hesapCarpi(a.id)}${a.name}</b>
+              <b>${hesapCarpi(a.id)}${kacisHtml(a.name)}</b>
               <span>${a.kind === "microsoft" ? "Microsoft · premium" : "Offline"}</span>
             </div>
             ${active ? `<span class="chip">aktif</span>` : `<button class="btn ghost sm acc-use">Seç</button>`}
@@ -636,7 +636,7 @@ export function renderSettings(root: HTMLElement): void {
           <h2>Güncelleme Var</h2>
           <div class="sub">YIKIMLient <b>v${update.version}</b> hazır. Değişiklik notları:</div>
           <div style="margin:12px 0; max-height:160px; overflow-y:auto; user-select:text; color:var(--text-dim); font-size:12.5px; line-height:1.55">
-            ${(update.body || "Değişiklik notu yok.").split("\n").map((l: string) => `<div>${l}</div>`).join("")}
+            ${(update.body || "Değişiklik notu yok.").split("\n").map((l: string) => `<div>${kacisHtml(l)}</div>`).join("")}
           </div>
           <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:6px">
             <button class="btn ghost" id="upd-later">Sonra</button>

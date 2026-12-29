@@ -18,12 +18,17 @@ function onaySor(baslik: string, govde: string, onayMetni = "Sil"): Promise<bool
         <button class="btn danger" id="on-tamam">${onayMetni}</button>
       </div>`);
     let bitti = false;
+    const tus = (e: KeyboardEvent) => {
+      if (e.key === "Escape") bitir(false);
+    };
     const bitir = (v: boolean) => {
       if (bitti) return;
       bitti = true;
+      window.removeEventListener("keydown", tus);
       close();
       coz(v);
     };
+    window.addEventListener("keydown", tus);
     root.querySelector("#on-vazgec")?.addEventListener("click", () => bitir(false));
     root.querySelector("#on-tamam")?.addEventListener("click", () => bitir(true));
     const arka = root.parentElement as HTMLElement | null;

@@ -518,7 +518,23 @@ export function openSkinEditor(
   const modelNokta = (e: PointerEvent, ilk: boolean): void => {
     const n = sahne.atlasNoktasi(e, katman3d);
     if (!n) return;
+    // 2D tuvaldeki araç mantığıyla aynı: damla renk alır, kova alan doldurur,
+    // silgi saydam boyar; sürüklerken yalnız kalem/silgi devam eder.
+    if (arac === "damla") {
+      if (ilk) {
+        renk = pafta.damla(n.x, n.y);
+        renkAyarla(renk, true);
+      }
+      return;
+    }
     if (ilk) pafta.katmanBasla();
+    if (arac === "kova") {
+      if (ilk) {
+        pafta.kova(n.x, n.y, boyaRengi());
+        yansit();
+      }
+      return;
+    }
     pafta.boya(n.x, n.y, boyaRengi(), kalinlik);
     yansit();
   };
@@ -679,15 +695,24 @@ export function openSkinEditor(
           <button class="btn ghost" id="se-iptal">Vazgeç</button>
         </div>`);
       let bitti = false;
+      const tus = (e: KeyboardEvent) => {
+        if (e.key === "Escape") bitir(null);
+      };
       const bitir = (v: boolean | null) => {
         if (bitti) return;
         bitti = true;
+        window.removeEventListener("keydown", tus);
         close();
         coz(v);
       };
       root.querySelector("#se-wide")?.addEventListener("click", () => bitir(false));
       root.querySelector("#se-slim")?.addEventListener("click", () => bitir(true));
       root.querySelector("#se-iptal")?.addEventListener("click", () => bitir(null));
+      const arka = root.parentElement as HTMLElement | null;
+      arka?.addEventListener("click", (e) => {
+        if (e.target === arka) bitir(null);
+      });
+      window.addEventListener("keydown", tus);
     });
   }
 
@@ -779,14 +804,19 @@ function onaySor(baslik: string, govde: string, onayMetni: string): Promise<bool
         <button class="btn primary" id="ed-tamam">${onayMetni}</button>
       </div>`);
     let bitti = false;
+    const tus = (e: KeyboardEvent) => {
+      if (e.key === "Escape") bitir(false);
+    };
     const bitir = (v: boolean) => {
       if (bitti) return;
       bitti = true;
+      window.removeEventListener("keydown", tus);
       close();
       coz(v);
     };
     root.querySelector("#ed-vazgec")?.addEventListener("click", () => bitir(false));
     root.querySelector("#ed-tamam")?.addEventListener("click", () => bitir(true));
+    window.addEventListener("keydown", tus);
     const arka = root.parentElement as HTMLElement | null;
     arka?.addEventListener("click", (e) => {
       if (e.target === arka) bitir(false);

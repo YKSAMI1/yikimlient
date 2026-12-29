@@ -41,6 +41,8 @@ let kok: HTMLElement | null = null;
  *  oyun içi seçim hesaba yazılıyor, launcher açıkken de görünmeli. */
 let canliKok: HTMLElement | null = null;
 let canliDinleyici = false;
+/** Çevrimdışı bildirimi her odaklanmada tekrarlanmasın diye son durum. */
+let sonCevrimdisi = false;
 
 /** YIKIM kozmetik kataloğu (çoklu pelerin/elitra). */
 interface KozKayit {
@@ -177,7 +179,7 @@ function iskelet(ad: string, yerel: boolean): string {
       <p class="skin-cracked-uyari">
         <span class="skin-cracked-ikon">${icon("info")}</span>
         <span><b>Çatlak (offline) hesap:</b> skinini buradan çizip yükleyebilirsin ve artık
-        <b>YIKIMLient kullanan herkeste</b> görünür (pelerin/elıtra paylaşımı gibi). Microsoft
+        <b>YIKIMLient kullanan herkeste</b> görünür (pelerin/elitra paylaşımı gibi). Microsoft
         hesabın olmadığı için skini Mojang'a yüklenmez — oyunu <i>orijinal hesap</i> olarak
         giren oyuncular (YIKIMLient dışı) klasik skini görür.</span>
       </p>` : ""}
@@ -409,12 +411,17 @@ async function hubYukle(root: HTMLElement, hesapId: string, sahneKur: boolean): 
     else sahneSecimUygula(root);
     sahnePelerin();
     void kozYukle(root).then(() => sahneKozmetik(false));
-    if (hub.cevrimdisi) toast("Çevrimdışısın — son bilinen skin gösteriliyor");
-    else if (hub.hata) {
-      // v0.10.45: cooldown/429 artık kullanımı engellemez; yükleme kuyruğa
-      // alınır. Kuyruk bilgisi hata değil bilgi tonunda gösterilir.
-      const kuyruk = hub.hata.startsWith("Skin cihazda seçildi");
-      toast(hub.hata, kuyruk ? "ok" : "err");
+    if (hub.cevrimdisi) {
+      if (!sonCevrimdisi) toast("Çevrimdışısın — son bilinen skin gösteriliyor");
+      sonCevrimdisi = true;
+    } else {
+      sonCevrimdisi = false;
+      if (hub.hata) {
+        // v0.10.45: cooldown/429 artık kullanımı engellemez; yükleme kuyruğa
+        // alınır. Kuyruk bilgisi hata değil bilgi tonunda gösterilir.
+        const kuyruk = hub.hata.startsWith("Skin cihazda seçildi");
+        toast(hub.hata, kuyruk ? "ok" : "err");
+      }
     }
   } catch (e) {
     toast(String(e), "err");
@@ -1179,12 +1186,17 @@ function onaySor(baslik: string, govde: string, onayMetni: string): Promise<bool
         <button class="btn primary" id="on-tamam">${onayMetni}</button>
       </div>`);
     let bitti = false;
+    const tus = (e: KeyboardEvent) => {
+      if (e.key === "Escape") bitir(false);
+    };
     const bitir = (v: boolean) => {
       if (bitti) return;
       bitti = true;
+      window.removeEventListener("keydown", tus);
       close();
       coz(v);
     };
+    window.addEventListener("keydown", tus);
     root.querySelector("#on-vazgec")?.addEventListener("click", () => bitir(false));
     root.querySelector("#on-tamam")?.addEventListener("click", () => bitir(true));
     const arka = root.parentElement as HTMLElement | null;

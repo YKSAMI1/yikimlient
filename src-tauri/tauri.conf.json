@@ -57,10 +57,10 @@
       "icons/128x128.png",
       "icons/icon.png"
     ],
-    "copyright": "Ã‚Â© 2026 YIKIMLient",
+    "copyright": "© 2026 YIKIMLient",
     "publisher": "YIKIMLient",
-    "shortDescription": "YIKIMLient Ã¢â‚¬â€ HÃ„Â±zlÃ„Â± Minecraft Launcher",
-    "longDescription": "Ultra hafif, ultra hÃ„Â±zlÃ„Â± Minecraft launcher ve oyun iÃƒÂ§i mod. Electron yok; Tauri 2 + Rust ile geliÃ…Å¸tirildi.",
+    "shortDescription": "YIKIMLient — Hızlı Minecraft Launcher",
+    "longDescription": "Ultra hafif, ultra hızlı Minecraft launcher ve oyun içi mod. Electron yok; Tauri 2 + Rust ile geliştirildi.",
     "windows": {
       "nsis": {
         "installMode": "currentUser",
