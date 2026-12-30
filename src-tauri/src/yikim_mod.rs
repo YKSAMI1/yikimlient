@@ -562,6 +562,57 @@ fn eski_jars(mods_dir: &Path, hedefler: &[&Path]) -> Vec<PathBuf> {
         .collect()
 }
 
+/// Emekliye ayrılan modları (ör. litefps) mods/ klasöründen çıkarıp
+/// `retired_mods/` altına taşır. Tekrar çağrılması zararsızdır: ilk taşımadan
+/// sonra mods/ içinde eşleşen dosya kalmaz (tek seferlik temizlik).
+pub fn emekli_modlari_ayir(inst: &Instance) -> u32 {
+    if inst.mod_loader != "fabric" {
+        return 0;
+    }
+    emekli_modlari_ayir_dirs(&inst.mods_dir(), &inst.dir().join("retired_mods"))
+}
+
+/// `emekli_modlari_ayir`'ın dosya sistemi çekirdeği (test edilebilir).
+fn emekli_modlari_ayir_dirs(mods_dir: &Path, retired_dir: &Path) -> u32 {
+    let prefixes: Vec<String> = crate::modpacks::retired_mod_prefixes()
+        .into_iter()
+        .map(crate::modpacks::mod_key_norm)
+        .collect();
+    let mut retired = 0u32;
+    let Ok(rd) = fs::read_dir(&mods_dir) else { return 0 };
+    for e in rd.flatten() {
+        let name = e.file_name().to_string_lossy().to_string();
+        if !name.ends_with(".jar") && !name.ends_with(".jar.disabled") {
+            continue;
+        }
+        let base = name.trim_end_matches(".disabled").trim_end_matches(".jar");
+        let key = crate::modpacks::mod_key_norm(base);
+        if !prefixes.iter().any(|p| key.starts_with(p)) {
+            continue;
+        }
+        if fs::create_dir_all(&retired_dir).is_err() {
+            continue;
+        }
+        let hedef = retired_dir.join(&name);
+        if hedef.exists() {
+            let _ = fs::remove_file(&hedef);
+        }
+        match fs::rename(e.path(), &hedef) {
+            Ok(_) => {
+                retired += 1;
+                core::yikim_log(format!("emekli mod ayrıldı ({name}) → retired_mods/"));
+            }
+            Err(err) => core::yikim_log(format!("emekli mod ayrılamadı ({name}): {err}")),
+        }
+    }
+    if retired > 0 {
+        core::yikim_log(format!(
+            "emekli mod temizliği: {retired} dosya retired_mods/ klasörüne taşındı"
+        ));
+    }
+    retired
+}
+
 fn install_from_dirs(dirs: &[PathBuf], inst: &Instance) -> Result<bool, String> {
     // ROZET: kurulumun kendi rozeti yoksa ana kopyadan doğrula.
     // (Eskiden rozet yalnızca çizim anındaki kurulumlara yazılıyordu →
@@ -576,6 +627,8 @@ fn install_from_dirs(dirs: &[PathBuf], inst: &Instance) -> Result<bool, String> 
         return Ok(false); // jar'lar 1.21 ve 26.x ailelerine göredir
     }
     let mods_dir = inst.mods_dir();
+    // Cakisan/emekli modlari (or. litefps) oyundan cikar - tek seferlik temizlik.
+    let _ = emekli_modlari_ayir(inst);
     fs::create_dir_all(&mods_dir).map_err(|e| format!("mods klasörü açılamadı: {e}"))?;
     // Çekirdek jar: havuz (indirilen güncel sürüm) öncelikli, gömülü yedek sonra.
     let jar = pick_core_jar_dirs(&inst.mc_version, dirs)
@@ -956,6 +1009,47 @@ fn eski_uygulama_jar_tespiti() {
         assert_eq!(std::fs::read(&dst).unwrap(), b"yeni-icerik");
         assert!(!atomik_kopyala(&src, &dst).unwrap(), "ikinci çağrı gereksiz kopyalamamalı");
         assert!(!tmp.join("mods").join("yikimconfig-1.21.11-fabric.jar.yari").exists(), ".yari kalıntısı kalmamalı");
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    /// Emekli modlar (özellikle litefps) mods/ içinden çıkarılıp retired_mods/
+    /// altına taşınır; YIKIM ve normal modlara dokunulmaz; ikinci çağrı no-op.
+    #[test]
+    fn emekli_modlar_retired_mods_altina_tasinir() {
+        let tmp = std::env::temp_dir().join(format!("yikim-retired-{}-{}", std::process::id(), 4242));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let mods = tmp.join("mods");
+        let retired = tmp.join("retired_mods");
+        std::fs::create_dir_all(&mods).unwrap();
+        let adlar = [
+            "litefps-1.0.0+fabric-1.21.11.jar",
+            "LiteFPS-1.0.1.jar.disabled",
+            "zoomify-2.14.0+mc1.21.11.jar",
+            "sodium-fabric-0.6.13+mc1.21.11.jar",
+            "yikimlient-2.0.0+1.21.11.jar",
+            "fabric-api-0.130.0+1.21.11.jar",
+        ];
+        for a in adlar {
+            std::fs::write(mods.join(a), b"x").unwrap();
+        }
+        let n = emekli_modlari_ayir_dirs(&mods, &retired);
+        assert_eq!(n, 3, "3 emekli mod taşınmalıydı");
+        for tasinan in [
+            "litefps-1.0.0+fabric-1.21.11.jar",
+            "LiteFPS-1.0.1.jar.disabled",
+            "zoomify-2.14.0+mc1.21.11.jar",
+        ] {
+            assert!(!mods.join(tasinan).exists(), "{tasinan} mods/ içinde kalmamalı");
+            assert!(retired.join(tasinan).is_file(), "{tasinan} retired_mods/ içine taşınmalı");
+        }
+        for kalan in [
+            "sodium-fabric-0.6.13+mc1.21.11.jar",
+            "yikimlient-2.0.0+1.21.11.jar",
+            "fabric-api-0.130.0+1.21.11.jar",
+        ] {
+            assert!(mods.join(kalan).is_file(), "{kalan} dokunulmamalı");
+        }
+        assert_eq!(emekli_modlari_ayir_dirs(&mods, &retired), 0, "ikinci çağrı no-op olmalı");
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }

@@ -1914,14 +1914,17 @@ pub async fn cmd_create_instance(
     }
 
     let mut started = false;
-    if created.standard_mods && created.mod_loader == "fabric" {
+    if created.mod_loader == "fabric" {
         let handle = app.clone();
         let inst = created.clone();
         started = true;
         tauri::async_runtime::spawn(async move {
+            // standard_mods=false: modlar yine indirilir ama kapali (.disabled) gelir;
+            // YIKIM'in zorunlu bagimliliklari etkin kalir.
             if let Err(e) = install_standard_mods_inner(&handle, &inst).await {
                 core::yikim_log(format!("standart modlar: {e}"));
             }
+            ensure_yikim_dependencies(&handle, &inst).await;
         });
     }
     Ok(CreateInstanceResponse { instance: created, standard_mods_started: started })
@@ -1964,14 +1967,55 @@ async fn install_standard_mods_inner(
         // HER MOD mods/'a iner — kapalıysa .disabled son ekiyle (toggle'la birebir aynı)
         match repos::install_mod_into(handle, "modrinth", &m.id, None, inst, &mods_dir).await {
             Ok(file) => {
-                if !m.enabled_by_default {
+                let etkin = modpacks::is_yikim_dependency(&m.id)
+                    || (inst.standard_mods && m.enabled_by_default);
+                if !etkin {
                     let from = mods_dir.join(&file);
                     let to = mods_dir.join(format!("{file}.disabled"));
+                    if to.exists() {
+                        let _ = std::fs::remove_file(&to);
+                    }
                     let _ = std::fs::rename(&from, &to);
                 }
             }
             Err(e) => {
                 core::yikim_log(format!("standart mod atlandı ({}): {e}", m.name));
+            }
+        }
+    }
+    // "Hazır mod paketi kapalı" (standard_mods=false): modlar indirilir ama
+    // etkin gelmez. Bağımlılık çözücü, kapalı bir modun zorunlu bağımlılıklarını
+    // etkin .jar olarak indirmiş olabilir; YIKIM ve kendi zorunlu bağımlılıkları
+    // dışındakileri kapat (tekrar açmak kullanıcının elinde).
+    if !inst.standard_mods {
+        let dep_keys: Vec<String> = modpacks::yikim_dependencies()
+            .iter()
+            .map(|m| mod_key_norm(&m.slug))
+            .collect();
+        if let Ok(rd) = std::fs::read_dir(&mods_dir) {
+            for e in rd.flatten() {
+                let name = e.file_name().to_string_lossy().to_string();
+                if !name.ends_with(".jar") {
+                    continue;
+                }
+                let lower = name.to_lowercase();
+                if lower.starts_with("yikimlient-")
+                    || lower.starts_with("yikimplus-")
+                    || lower.starts_with("yikimconfig-")
+                    || lower.starts_with("yikimcompose-")
+                {
+                    continue;
+                }
+                let key = mod_key_norm(name.trim_end_matches(".jar"));
+                let id_key = jar_mod_id(&e.path()).map(|i| mod_key_norm(&i)).unwrap_or_default();
+                if dep_keys.iter().any(|d| key.starts_with(d) || id_key == *d) {
+                    continue;
+                }
+                let to = mods_dir.join(format!("{name}.disabled"));
+                if to.exists() {
+                    let _ = std::fs::remove_file(&to);
+                }
+                let _ = std::fs::rename(e.path(), &to);
             }
         }
     }
@@ -1982,11 +2026,69 @@ async fn install_standard_mods_inner(
     Ok(())
 }
 
+/// YIKIM modlarının (çekirdek/Plus/Config/Compose) fabric.mod.json içindeki
+/// zorunlu bağımlılıklarını (fabric-api, fabric-language-kotlin) her Fabric
+/// kurulumunda garanti eder. Standart mod paketi kapalıyken de oyunun "eksik
+/// bağımlılık" hatasıyla açılmaması için: kuruluysa ağa çıkmaz, kapalıysa
+/// etkinleştirir, eksikse Modrinth'ten kurar.
+async fn ensure_yikim_dependencies(handle: &AppHandle, inst: &Instance) {
+    if inst.mod_loader != "fabric" {
+        return;
+    }
+    if !(inst.mc_version.starts_with("1.21") || inst.mc_version.starts_with("26.")) {
+        return;
+    }
+    let mods_dir = inst.mods_dir();
+    let _ = std::fs::create_dir_all(&mods_dir);
+    for m in modpacks::yikim_dependencies() {
+        let slug_key = mod_key_norm(&m.slug);
+        let mut enabled = false;
+        let mut disabled: Option<std::path::PathBuf> = None;
+        if let Ok(rd) = std::fs::read_dir(&mods_dir) {
+            for e in rd.flatten() {
+                let name = e.file_name().to_string_lossy().to_string();
+                let kapali = name.ends_with(".jar.disabled");
+                if !kapali && !name.ends_with(".jar") {
+                    continue;
+                }
+                let base = name.trim_end_matches(".disabled").trim_end_matches(".jar");
+                let key = mod_key_norm(base);
+                let id_eslesir = jar_mod_id(&e.path())
+                    .map(|id| mod_key_norm(&id) == slug_key)
+                    .unwrap_or(false);
+                if key.starts_with(&slug_key) || id_eslesir {
+                    if kapali {
+                        disabled = Some(e.path());
+                    } else {
+                        enabled = true;
+                    }
+                }
+            }
+        }
+        if enabled {
+            continue;
+        }
+        if let Some(dp) = disabled {
+            let hedef_str = dp.to_string_lossy().trim_end_matches(".disabled").to_string();
+            let hedef = std::path::PathBuf::from(hedef_str);
+            if hedef.exists() || std::fs::rename(&dp, &hedef).is_ok() {
+                core::yikim_log(format!("YIKIM bağımlılığı etkinleştirildi: {}", m.name));
+                continue;
+            }
+        }
+        core::yikim_log(format!("YIKIM bağımlılığı eksik, kuruluyor: {}", m.name));
+        match repos::install_mod_into(handle, "modrinth", &m.id, None, inst, &mods_dir).await {
+            Ok(file) => core::yikim_log(format!("YIKIM bağımlılığı kuruldu: {file}")),
+            Err(e) => core::yikim_log(format!("YIKIM bağımlılığı kurulamadı ({}): {e}", m.name)),
+        }
+    }
+}
+
 // ---------- Mod paketi tamamlama (mevcut kurulumlar yeni modları otomatik alır) ----------
 
 /// Dosya adı/slug karşılaştırması için normalize: '-', '_', '.' atılır, küçük harf.
 pub(crate) fn mod_key_norm(s: &str) -> String {
-    s.chars().filter(|c| *c != '-' && *c != '_' && *c != '.').collect::<String>().to_lowercase()
+    crate::modpacks::mod_key_norm(s)
 }
 
 /// Jar'ın fabric.mod.json içindeki "id" alanı (varlık tespitinde ikinci kanıt).
@@ -2080,25 +2182,7 @@ pub async fn complete_standard_mods(handle: &AppHandle, inst: &Instance) -> u32 
         }
     }
     // 3) emekli modları ayır (silme yok — retired_mods/ klasörüne taşı)
-    let mut retired = 0u32;
-    let retired_dir = inst.dir().join("retired_mods");
-    for prefix in modpacks::retired_mod_prefixes() {
-        let pkey = mod_key_norm(prefix);
-        for name in &names {
-            let base = name
-                .trim_end_matches(".disabled")
-                .trim_end_matches(".jar")
-                .to_string();
-            if !mod_key_norm(&base).starts_with(&pkey) {
-                continue;
-            }
-            let _ = std::fs::create_dir_all(&retired_dir);
-            if std::fs::rename(mods_dir.join(name), retired_dir.join(name)).is_ok() {
-                retired += 1;
-                core::yikim_log(format!("emekli mod ayrıldı ({name}) → retired_mods/"));
-            }
-        }
-    }
+    let retired = crate::yikim_mod::emekli_modlari_ayir(inst);
     if added > 0 || retired > 0 {
         core::yikim_log(format!(
             "mod paketi güncellendi: {} kuruldu, {} emekliye ayrıldı",
@@ -3840,6 +3924,9 @@ pub async fn paket_sonrasi_hazirla(app: &AppHandle, kimlik: &str, inst: &mut Ins
             );
         }
     }
+    // YIKIM'ın zorunlu bağımlılıkları (fabric-api, fabric-language-kotlin)
+    // standart paket kapalı olsa da kurulu/etkin olsun.
+    ensure_yikim_dependencies(app, inst).await;
 
     // ---- 8) hazır ----
     pack_adim_k(app, kimlik, ADIM_HAZIR, "bitti", 1, 1, "Kurulum tamamlandı");
@@ -4147,8 +4234,14 @@ pub(crate) async fn launch_instance_ici(
     if let Err(e) = yikim_mod::ensure_installed(&app, &inst) {
         core::yikim_log(format!("YIKIM modu doğrulanamadı (başlatma engellenmedi): {e}"));
     }
+    // Standart paket kapalı/eski kurulumlarda da YIKIM'ın zorunlu
+    // bağımlılıklarını (fabric-api, fabric-language-kotlin) tamamla.
+    ensure_yikim_dependencies(&app, &inst).await;
+    // Artık kullanılmayan ağır mod önbellekleri (eski bobby, MinecraftCapes,
+    // 30 günden eski Fabric remap dosyaları) oyun açılmadan temizlenir.
+    crate::modpacks::eski_onbellekleri_temizle(&inst.dir(), &inst.mods_dir());
 
-    // (İkonlar zaten ilk kurulumda indirildi — her açılışta 50+ API çağrısı YOK)
+    // (İkonlar zaten ilk kurulumda indirildi - her açılışta 50+ API çağrısı YOK)
 
     // Köprü: tema + kurulum kimliğini modla paylaş (mod .yikim/theme.json'u okur)
     crate::curtain::write_theme_json(&inst, &cfg);

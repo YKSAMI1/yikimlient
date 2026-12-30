@@ -1,3 +1,4 @@
+use crate::core;
 use serde::{Deserialize, Serialize};
 
 /// Java argüman presetleri — her biri farklı bir hedefe optimize.
@@ -210,12 +211,10 @@ pub fn standard_mods() -> Vec<StandardMod> {
             description: "Render motorunu baştan yazar; FPS'i 2-5 katına çıkarır. Setin temeli.".into(),
             category: "performans".into(), enabled_by_default: true,
         },
-        StandardMod {
-            id: "lite-fps-patrolin".into(), slug: "lite-fps-patrolin".into(),
-            name: "Lite FPS".into(),
-            description: "Minecraft kare sınırlayıcısındaki sapmayı düzeltir; seçilen hedef FPS'e daha yakın çalışır.".into(),
-            category: "performans".into(), enabled_by_default: true,
-        },
+        // NOT: "Lite FPS" (lite-fps-patrolin) ARTIK PAKETTE YOK.
+        // Kare sınırlayıcısını Thread.sleep + onSpinWait busy-spin ile değiştiriyor;
+        // YIKIM Plus'ın FPS yönetimi/vanilla limiter ile çakışıp drop ve CPU
+        // yakmasına yol açıyordu. Eski kurulumlarda kalanı retired_mods/'a taşınır.
         StandardMod {
             id: "lithium".into(), slug: "lithium".into(),
             name: "Lithium".into(),
@@ -553,9 +552,38 @@ pub fn standard_mods() -> Vec<StandardMod> {
 /// - c2me-fabric: kalite/kararlılık gözetimi ile çıkarıldı
 /// - capes / minecraftcapes: Mojang ve üçüncü parti pelerinini oyunda gösterir;
 ///     YIKIM pelerini tek kaynak olmalı + kozmetik sistemimizle çakışıyordu
+/// - litefps: FPS limiter'ı busy-spin ile değiştiriyor; YIKIM Plus FPS yönetimi
+///     ve vanilla limiter ile çakışıp drop/CPU yakımına yol açıyordu
 /// Kurulumda rastlanırsa `retired_mods/` klasörüne TAŞINIR (silinmez — geri dönüş her zaman açık).
 pub fn retired_mod_prefixes() -> Vec<&'static str> {
-    vec!["zoomify", "zfastnoise", "ixeris", "c2me-fabric", "capes", "minecraftcapes"]
+    vec!["zoomify", "zfastnoise", "ixeris", "c2me-fabric", "capes", "minecraftcapes", "litefps"]
+}
+
+/// Dosya adı / fabric id karşılaştırması için normalize: '-', '_', '.' atılır, küçük harf.
+pub fn mod_key_norm(s: &str) -> String {
+    s.chars().filter(|c| *c != '-' && *c != '_' && *c != '.').collect::<String>().to_lowercase()
+}
+
+/// YIKIM çekirdek + Plus + Compose/Config jar'larının fabric.mod.json içindeki
+/// zorunlu `depends`lerinden Modrinth'ten otomatik kurulması gerekenler.
+/// (oneconfigv1 / polycompose kendi gömülü jar'larımızla gelir; minecraft,
+/// fabricloader ve java Modrinth modu değildir.)
+pub fn yikim_dependency_ids() -> Vec<&'static str> {
+    vec!["fabric-api", "fabric-language-kotlin"]
+}
+
+/// YIKIM'ın çalışması için zorunlu bağımlılıklar (standart setteki kayıtları).
+pub fn yikim_dependencies() -> Vec<StandardMod> {
+    let ids = yikim_dependency_ids();
+    standard_mods()
+        .into_iter()
+        .filter(|m| ids.iter().any(|&id| m.id == id))
+        .collect()
+}
+
+/// Verilen standard mod YIKIM'ın zorunlu bağımlılığı mı?
+pub fn is_yikim_dependency(id: &str) -> bool {
+    yikim_dependency_ids().iter().any(|&d| d == id)
 }
 
 /// Launcher içinde sunduğumuz başlangıç sürümleri (quick pick).
@@ -580,4 +608,207 @@ pub fn featured_versions() -> Vec<String> {
         "1.19.2".into(),
         "1.8.9".into(),
     ]
+}
+
+/// Dizin ağacını siler ve silinen baytı döndürür (sessiz; hata olsa da devam).
+fn dizin_sil_bayt(p: &std::path::Path) -> u64 {
+    let Ok(rd) = std::fs::read_dir(p) else { return 0 };
+    let mut toplam = 0u64;
+    for e in rd.flatten() {
+        let yol = e.path();
+        let Ok(meta) = e.metadata() else { continue };
+        if meta.is_dir() {
+            toplam += dizin_sil_bayt(&yol);
+            let _ = std::fs::remove_dir(&yol);
+        } else {
+            toplam += meta.len();
+            let _ = std::fs::remove_file(&yol);
+        }
+    }
+    let _ = std::fs::remove_dir(p);
+    toplam
+}
+
+/// Oyun başlamadan önce artık kullanılmayan ağır mod önbelleklerini temizler:
+/// - `.bobby`: Bobby modu etkin değilse eski sunucu bölge önbelleği (yüz MB'lar)
+/// - `config/minecraftcapes`: MinecraftCapes/Capes etkin değilse pelerin önbelleği
+///   (YIKIM pelerin/elitra ile çakışır; emekli listesindedir)
+/// - `.fabric/processedMods`: 30 günden eski Fabric remap dosyaları (gerekirse
+///   Fabric Loader oyun açılışında yeniden üretir)
+/// Yalnızca önbellek klasörlerine dokunur; dünya, kayıt, ekran görüntüsü ve
+/// kullanıcı ayarlarına asla dokunmaz. Dönüş: temizlenen bayt.
+pub fn eski_onbellekleri_temizle(kok: &std::path::Path, mods_dir: &std::path::Path) -> u64 {
+    eski_onbellekleri_temizle_zaman(kok, mods_dir, std::time::SystemTime::now())
+}
+
+fn eski_onbellekleri_temizle_zaman(
+    kok: &std::path::Path,
+    mods_dir: &std::path::Path,
+    simdi: std::time::SystemTime,
+) -> u64 {
+    let aktif_mod = |onekler: &[&str]| -> bool {
+        let Ok(rd) = std::fs::read_dir(mods_dir) else { return false };
+        rd.flatten().any(|e| {
+            let n = e.file_name().to_string_lossy().to_lowercase();
+            if !n.ends_with(".jar") {
+                return false; // .jar.disabled etkin değil
+            }
+            let key = mod_key_norm(&n);
+            onekler.iter().any(|o| key.starts_with(&mod_key_norm(o)))
+        })
+    };
+    let mut toplam = 0u64;
+
+    // 1) Bobby: mod etkin değilse eski bölge önbelleğini sil.
+    if !aktif_mod(&["bobby"]) {
+        let p = kok.join(".bobby");
+        if p.is_dir() {
+            let b = dizin_sil_bayt(&p);
+            if b > 0 {
+                toplam += b;
+                core::yikim_log(format!(
+                    "onbellek temizlendi: .bobby ({:.1} MB)",
+                    b as f64 / 1_048_576.0
+                ));
+            }
+        }
+    }
+
+    // 2) MinecraftCapes: mod etkin değilse (emekliye ayrıldıysa) indirilmiş
+    // pelerin/kulak önbelleğini sil.
+    if !aktif_mod(&["capes", "minecraftcapes"]) {
+        let p = kok.join("config").join("minecraftcapes");
+        if p.is_dir() {
+            let b = dizin_sil_bayt(&p);
+            if b > 0 {
+                toplam += b;
+                core::yikim_log(format!(
+                    "onbellek temizlendi: config/minecraftcapes ({:.1} MB)",
+                    b as f64 / 1_048_576.0
+                ));
+            }
+        }
+    }
+
+    // 3) Fabric remap önbelleği: yalnızca 30 günden eski dosyalar.
+    let pm = kok.join(".fabric").join("processedMods");
+    if pm.is_dir() {
+        let sinir = std::time::Duration::from_secs(30 * 24 * 60 * 60);
+        if let Ok(rd) = std::fs::read_dir(&pm) {
+            for e in rd.flatten() {
+                let Ok(meta) = e.metadata() else { continue };
+                let eski = meta
+                    .modified()
+                    .ok()
+                    .and_then(|m| simdi.duration_since(m).ok())
+                    .map(|d| d > sinir)
+                    .unwrap_or(false);
+                if !eski {
+                    continue;
+                }
+                let b = if meta.is_dir() {
+                    dizin_sil_bayt(&e.path())
+                } else {
+                    let l = meta.len();
+                    let _ = std::fs::remove_file(e.path());
+                    l
+                };
+                toplam += b;
+            }
+        }
+    }
+
+    if toplam > 0 {
+        core::yikim_log(format!(
+            "eski mod onbellekleri temizlendi: toplam {:.1} MB",
+            toplam as f64 / 1_048_576.0
+        ));
+    }
+    toplam
+}
+
+#[cfg(test)]
+mod testler {
+    use super::*;
+
+    /// litefps standart sette artık yok, emekli listesinde var (eski kurulumlardan çıkarılır).
+    #[test]
+    fn litefps_standart_sette_yok_emekli_listesinde_var() {
+        assert!(
+            !standard_mods().iter().any(|m| m.id == "lite-fps-patrolin"
+                || mod_key_norm(&m.slug).starts_with("litefps")),
+            "litefps standart mod setinde olmamalı"
+        );
+        assert!(
+            retired_mod_prefixes().contains(&"litefps"),
+            "litefps emekli önek listesinde olmalı"
+        );
+        // 'litefps-1.0.0+fabric-1.21.11.jar' önekiyle eşleşir.
+        let key = mod_key_norm("litefps-1.0.0+fabric-1.21.11");
+        assert!(key.starts_with(&mod_key_norm("litefps")));
+    }
+
+    /// YIKIM'ın zorunlu bağımlılıkları standart sette tanımlı ve seçilebilir.
+    #[test]
+    fn yikim_bagimliliklari_standart_sette_tanimli() {
+        let deps = yikim_dependencies();
+        let ids: Vec<&str> = deps.iter().map(|m| m.id.as_str()).collect();
+        assert!(ids.contains(&"fabric-api"), "fabric-api eksik: {ids:?}");
+        assert!(ids.contains(&"fabric-language-kotlin"), "fabric-language-kotlin eksik: {ids:?}");
+        assert_eq!(deps.len(), yikim_dependency_ids().len());
+        assert!(is_yikim_dependency("fabric-api"));
+        assert!(is_yikim_dependency("fabric-language-kotlin"));
+        assert!(!is_yikim_dependency("sodium"));
+    }
+
+    /// Kullanılmayan mod önbellekleri temizlenir; etkin modun önbelleği ve yeni
+    /// Fabric remap dosyaları korunur; dünya/ayarlar gibi kullanıcı verisine dokunulmaz.
+    #[test]
+    fn eski_mod_onbellekleri_temizlenir() {
+        let tmp = std::env::temp_dir().join(format!("yikim-onbellek-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let mods = tmp.join("mods");
+        std::fs::create_dir_all(&mods).unwrap();
+        std::fs::write(mods.join("sodium-fabric-0.8.12.jar"), b"x").unwrap();
+        std::fs::write(mods.join("bobby-5.2.11.jar.disabled"), b"x").unwrap();
+        std::fs::create_dir_all(tmp.join(".bobby")).unwrap();
+        std::fs::write(tmp.join(".bobby").join("r.0.0.mca"), vec![0u8; 4096]).unwrap();
+        std::fs::create_dir_all(tmp.join("config").join("minecraftcapes").join("capes")).unwrap();
+        std::fs::write(tmp.join("config").join("minecraftcapes").join("capes").join("a"), b"x").unwrap();
+        let pm = tmp.join(".fabric").join("processedMods");
+        std::fs::create_dir_all(&pm).unwrap();
+        let eski = pm.join("eski-mod.jar");
+        let yeni = pm.join("yeni-mod.jar");
+        std::fs::write(&eski, b"eski").unwrap();
+        std::fs::write(&yeni, b"yeni").unwrap();
+        let now = std::time::SystemTime::now();
+        let eski_zaman = now - std::time::Duration::from_secs(40 * 24 * 60 * 60);
+        let yeni_zaman = now - std::time::Duration::from_secs(60 * 60);
+        std::fs::OpenOptions::new().write(true).open(&eski).unwrap().set_modified(eski_zaman).unwrap();
+        std::fs::OpenOptions::new().write(true).open(&yeni).unwrap().set_modified(yeni_zaman).unwrap();
+
+        let b = eski_onbellekleri_temizle_zaman(&tmp, &mods, now);
+        assert!(b >= 4096 + 5, "temizlenen bayt beklenenden az: {b}");
+        assert!(!tmp.join(".bobby").exists(), ".bobby silinmeliydi");
+        assert!(!tmp.join("config").join("minecraftcapes").exists(), "minecraftcapes önbelleği silinmeliydi");
+        assert!(!eski.exists(), "30 günden eski remap dosyası silinmeliydi");
+        assert!(yeni.exists(), "yeni remap dosyası korunmalıydı");
+        assert!(mods.join("sodium-fabric-0.8.12.jar").exists(), "mod jar'ına dokunulmamalı");
+
+        // Mod etkinse önbelleği korunur.
+        let tmp2 = tmp.join("etkin");
+        let mods2 = tmp2.join("mods");
+        std::fs::create_dir_all(&mods2).unwrap();
+        std::fs::write(mods2.join("bobby-5.2.11.jar"), b"x").unwrap();
+        std::fs::write(mods2.join("MinecraftCapes Fabric 1.21.11-1.1.0.jar"), b"x").unwrap();
+        std::fs::create_dir_all(tmp2.join(".bobby")).unwrap();
+        std::fs::write(tmp2.join(".bobby").join("k.mca"), b"k").unwrap();
+        std::fs::create_dir_all(tmp2.join("config").join("minecraftcapes")).unwrap();
+        std::fs::write(tmp2.join("config").join("minecraftcapes").join("c.json"), b"c").unwrap();
+        let b2 = eski_onbellekleri_temizle_zaman(&tmp2, &mods2, now);
+        assert_eq!(b2, 0, "etkin modların önbelleği silinmemeli");
+        assert!(tmp2.join(".bobby").exists());
+        assert!(tmp2.join("config").join("minecraftcapes").exists());
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
 }

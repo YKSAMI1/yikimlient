@@ -1267,13 +1267,13 @@ async function openCreateWizard(): Promise<void> {
 
     <div class="std-mods-row">
       <div class="std-mods-text">
-        <b>Standart modlar kurulsun</b>
-        <div class="std-mods-desc">Performans, PVP ve görünüm modları otomatik kurulur. Sonra paket içinden tek tek açıp kapatabilirsin.</div>
+        <b>Hazır mod paketi (standart modlar)</b>
+        <div class="std-mods-desc">Varsayılan olarak kapalı gelir; modlar yine de indirilir (kapalı dosyalar). Açarsan performans, PVP ve görünüm modları etkin başlar; sonra tek tek açıp kapatabilirsin.</div>
       </div>
-      <label class="switch on" id="w-std-switch"></label>
+      <label class="switch" id="w-std-switch"></label>
     </div>
     <details class="std-mods-details">
-      <summary>Hangi modlar kurulacak? (${stdMods.length} mod)</summary>
+      <summary>Hangi modlar indirilecek? (${stdMods.length} mod)</summary>
       ${["performans", "pvp", "gorunum", "yardarci"].map((cat) => `
         <div class="std-cat">
           <div class="std-cat-label">${cat === "performans" ? "Performans" : cat === "pvp" ? "PVP" : cat === "yardarci" ? "Yardımcı" : "Görünüm"}</div>
@@ -1290,7 +1290,7 @@ async function openCreateWizard(): Promise<void> {
   `);
 
   let loader = "fabric";
-  let stdOn = true;
+  let stdOn = false;
 
   // ---- Loader'ın KENDİ sürümü (yalnız Forge/NeoForge) ----
   // Forge/NeoForge'da her Minecraft sürümünün build'leri ayrıdır; kullanıcı
