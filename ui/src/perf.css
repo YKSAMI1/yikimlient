@@ -1,0 +1,40 @@
+/* ==========================================================================
+   YIKIMLient - hafiflik katmanı (EN SON import edilir; diğer temaları ezer)
+   --------------------------------------------------------------------------
+   Amaç: Windows (WebView2) ve Linux (WebKitGTK) launcher'ı boşta ve oyun
+   açıkken GPU/CPU'yu meşgul etmesin. Görünüm korunur; yalnızca pahalı
+   kompozisyon efektleri kapatılır.
+   ========================================================================== */
+
+/* 1) backdrop-filter: her karede arka planın yeniden bulanıklaştırılmasını
+   ister - cam yüzeylerin en pahalı parçası. Düz saydam zemin zaten var. */
+*,
+*::before,
+*::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* 2) Arka plan / odak dışı: tüm geçişler de anlık olsun (süren geçişler
+   boşta gereksiz kare çizdirir). Pencere geri gelince normal akış sürer. */
+html.arka-plan *,
+html.arka-plan *::before,
+html.arka-plan *::after,
+html.odak-disi *,
+html.odak-disi *::before,
+html.odak-disi *::after {
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+}
+
+/* 3) Odak dışındayken parlak gölgeleri/efektleri dondur: gölge animasyonu ve
+   blur olmadan kalan pahalı filtreler de dursun. */
+html.odak-disi *,
+html.arka-plan * {
+  animation-play-state: paused !important;
+}
+
+/* 4) Metin seçimi/pürüzsüz kaydırma gibi sürekli katman işlerini sadeleştir. */
+html {
+  scroll-behavior: auto !important;
+}

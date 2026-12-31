@@ -962,9 +962,11 @@ input.search-in.input, .search-in.input {
 .skin-ekle span { font-size: 11px; color: var(--text-faint); }
 .skin-ekle.uzerinde { border-color: var(--accent); background: var(--accent-dim); }
 
-.skin-pelerin-serit { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+.skin-pelerin-serit { display: flex; align-items: stretch; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
 .skin-pelerin {
-  position: relative; flex: 0 0 76px; display: flex; flex-direction: column; align-items: center; gap: 5px;
+  position: relative; box-sizing: border-box;
+  flex: 0 0 100px; width: 100px; min-width: 100px; max-width: 100px;
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
   padding: 7px; border: 1px solid var(--hairline); border-radius: var(--radius-sm);
   background: var(--bg1); cursor: pointer; color: var(--text-dim);
   transition: border-color 0.15s, background 0.15s;
@@ -980,7 +982,8 @@ input.search-in.input, .search-in.input {
     repeating-conic-gradient(var(--bg3) 0% 25%, var(--bg2) 25% 50%) 0 0 / 10px 10px;
 }
 .skin-pelerin-ad {
-  font-size: 10.5px; font-weight: 600; max-width: 100%;
+  font-size: 10.5px; font-weight: 600; width: 100%; min-width: 0; max-width: 100%;
+  text-align: center;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .skin-pelerin-yok { font-size: 22px; color: var(--text-faint); line-height: 44px; }

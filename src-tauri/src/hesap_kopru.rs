@@ -497,7 +497,13 @@ fn yaz_oturum(yol: &std::path::Path, cevap: &Value) {
 pub fn spawn_hesap_watcher(app: tauri::AppHandle) {
     tauri::async_runtime::spawn(async move {
         loop {
-            tokio::time::sleep(Duration::from_millis(500)).await;
+            // Oyun kapalıyken istek dosyası oluşamaz: seyrek tara (disk/CPU
+            // tasarrufu). Oyun açıkken anlık tepki için hızlı kal.
+            let oyun = {
+                use tauri::Manager;
+                app.state::<crate::AppState>().oyun_var().await
+            };
+            tokio::time::sleep(Duration::from_millis(if oyun { 500 } else { 4000 })).await;
             let dir = core::instances_dir();
             let Ok(entries) = std::fs::read_dir(&dir) else { continue };
             for entry in entries.flatten() {
@@ -568,7 +574,12 @@ pub fn spawn_hesap_watcher(app: tauri::AppHandle) {
 pub fn spawn_launcher_istek_watcher(app: tauri::AppHandle) {
     tauri::async_runtime::spawn(async move {
         loop {
-            tokio::time::sleep(Duration::from_millis(700)).await;
+            // Oyun yokken bu dosya oluşamaz: 4 sn'de bir tara.
+            let oyun = {
+                use tauri::Manager;
+                app.state::<crate::AppState>().oyun_var().await
+            };
+            tokio::time::sleep(Duration::from_millis(if oyun { 700 } else { 4000 })).await;
             let Ok(entries) = std::fs::read_dir(core::instances_dir()) else { continue };
             for entry in entries.flatten() {
                 let istek = entry.path().join(".yikim").join("launcher-istek.json");

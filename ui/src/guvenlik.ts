@@ -173,18 +173,22 @@ export function rolYoklamayiBaslat(): void {
   if (rolYoklama !== null) return;
   // Oyun içi hesap değişimi arayüze yansısın (bkz. yukarıdaki bölüm).
   hesapDegisimDinleyicisi();
-  const tik = (): void => {
+  // İSTEK TASARRUFU + PERFORMANS: döngü 60 sn; odak/sekme olayları en fazla
+  // 20 sn'de bir yeni istek tetikler (pencereye sürekli tıklamak istek
+  // fırtınası yapmasın).
+  let sonTik = 0;
+  const tik = (zorla = false): void => {
+    const simdi = Date.now();
+    if (!zorla && simdi - sonTik < 20_000) return;
+    sonTik = simdi;
     void rolTazele();
   };
-  // İSTEK TASARRUFU: 5 sn'de bir tam durum sormak ücretsiz planı hızla
-  // tüketiyordu. 30 sn yeterli — pencere odağa gelince ve sayfa açılınca
-  // zaten anında sorulur.
-  rolYoklama = setInterval(tik, 30000);
-  window.addEventListener("focus", tik);
+  rolYoklama = setInterval(() => tik(true), 60000);
+  window.addEventListener("focus", () => tik());
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) tik();
   });
-  tik();
+  tik(true);
 }
 
 export function rolYoklamayiDurdur(): void {
@@ -576,6 +580,7 @@ export async function guvenlikKartiCiz(host: HTMLElement): Promise<void> {
         guvenlikYoklamayiDurdur();
         return;
       }
+      if (document.hidden) return; // arka planda istek atma
       void baglantiKontrol(true);
       // ISTEK TASARRUFU: eskiden 3 sn'ydi; her tur 2 API cagrisi (durum +
       // baglama/durum) demekti. 10 sn baglanti geri bildirimini korur,
@@ -650,6 +655,7 @@ export async function guvenlikKartiCiz(host: HTMLElement): Promise<void> {
             guvenlikYoklamayiDurdur();
             return;
           }
+          if (document.hidden) return; // arka planda istek atma
           void baglantiKontrol(true);
         }, 3000);
       }

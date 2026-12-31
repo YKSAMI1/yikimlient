@@ -8,6 +8,7 @@ import "./world-layouts.css";
 import "./world-extra.css";
 import "./world-modern.css";
 import "./radius.css";
+import "./perf.css";
 import "@fontsource/pixelify-sans/400.css";
 import "@fontsource/pixelify-sans/700.css";
 import "@fontsource/pixelify-sans/latin-ext-400.css";
@@ -548,15 +549,22 @@ export function setupShell(): void {
       void T.event.listen("tauri://focus", () => arkaPlanUygula(false));
     }
   } catch { /* pencere olayları yoksa yalnız visibilitychange kalır */ }
+  // Boyut olayları sürükleme sırasında saniyede onlarca kez tetiklenir:
+  // gerçek işi (IPC) kısa bir gecikmeyle birleştir.
+  let boyutZaman = 0;
+  const boyutDebounce = (fn: () => void) => () => {
+    window.clearTimeout(boyutZaman);
+    boyutZaman = window.setTimeout(fn, 180);
+  };
   try {
-    if (typeof (w as any).onResized === "function") (w as any).onResized(simgeDurumuKontrol);
+    if (typeof (w as any).onResized === "function") (w as any).onResized(boyutDebounce(simgeDurumuKontrol));
   } catch { /* yoksay */ }
   simgeDurumuKontrol();
-  // GÜVENLİK AĞI: pencere durumu 2 saniyede bir yeniden sorulur. Bir olay
-  // kaçırılırsa ya da Tauri'nin "küçültüldü" raporu yanlış/eskimiş olursa durum
-  // en geç 2 saniye içinde kendiliğinden düzelir — sahne "tıklayana kadar"
-  // donmuş kalamaz. Sorgu başına tek IPC çağrısıdır, maliyeti yok gibidir.
-  setInterval(simgeDurumuKontrol, 2000);
+  // GÜVENLİK AĞI: pencere durumu 15 saniyede bir yeniden sorulur (eskiden 2
+  // sn: dakikada 30 IPC çağrısı, boşta bile). Gizliyken hiç sorulmaz.
+  setInterval(() => {
+    if (!document.hidden) simgeDurumuKontrol();
+  }, 15000);
 
   // --- Pencere odak durumu ---------------------------------------------------
   // Odak kaybı "arka plan" (simge) DEĞİLDİR; yukarıdaki arka-plan mantığına
@@ -599,10 +607,11 @@ export function setupShell(): void {
     const syncGlyph = () => {
       void w.isMaximized().then(setMaxGlyph).catch(() => {});
     };
+    const syncGlyphDebounce = boyutDebounce(syncGlyph);
     if (typeof (w as any).onResized === "function") {
-      (w as any).onResized(syncGlyph);
+      (w as any).onResized(syncGlyphDebounce);
     } else if (T.event?.listen) {
-      void T.event.listen("tauri://resize", syncGlyph);
+      void T.event.listen("tauri://resize", syncGlyphDebounce);
     }
     syncGlyph();
   } catch { /* pencere olayları desteklenmezse glif □ kalır — sorun değil */ }
