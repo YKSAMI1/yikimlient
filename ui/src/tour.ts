@@ -66,17 +66,17 @@ const STEPS: TourStep[] = [
   {
     page: "settings", sel: '.rail-item[data-page="settings"]',
     title: "Ayarlar",
-    text: "Görsel dünyalar (Modern varsayılan; 6 dünya!), hesap doğrulama, Java profilleri (Agresif FPS dahil), RAM ve daha fazlası burada.",
+    text: "Sahne arka planı, hesaplar, Java profilleri (Agresif FPS dahil), RAM ve daha fazlası burada.",
   },
   {
-    page: "home", sel: "#md-acc",
-    title: "Hesap ve giriş",
-    text: "Alt çubuktaki hesap düğmesinden Microsoft hesabıyla giriş yapabilir ya da çevrimdışı (cracked) hesap ekleyebilirsin; tüm özellikler her hesap türünde açıktır.",
+    page: "home", sel: "#md-discord",
+    title: "Topluluk",
+    text: "Alt çubuktaki düğmelerden Discord sunucumuza katılabilir, YouTube kanalıma abone olabilirsin.",
   },
   {
     page: "home", sel: null,
     title: "Hazırsın!",
-    text: "İyi oyunlar — YIKIM hep HIZ. Bu tur bir daha gösterilmeyecek; istediğin an Ayarlar'dan temayı değiştirebilirsin.",
+    text: "İyi oyunlar — YIKIM hep HIZ. Bu tur bir daha gösterilmeyecek; dilediğin an Ayarlar'dan sahneni değiştirebilirsin.",
   },
 ];
 

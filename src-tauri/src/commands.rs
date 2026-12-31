@@ -2427,9 +2427,18 @@ fn copy_image_to(src: &str, dest: &std::path::Path, max_side: u32) -> Result<(),
 }
 
 /// Modlar sekmesi için: jar dosya adlarından Modrinth logo URL'leri çöz.
+/// `instance_id` verilirse jar'ların SHA-1'i ile Modrinth'te kesin eşleşme
+/// aranır (dosya adı ne olursa olsun doğru ikon) ve sonuç önbelleğe yazılır.
 #[tauri::command]
-pub async fn cmd_resolve_mod_icons(filenames: Vec<String>) -> Result<std::collections::HashMap<String, String>, String> {
-    Ok(repos::resolve_mod_icon_urls(&filenames).await)
+pub async fn cmd_resolve_mod_icons(
+    filenames: Vec<String>,
+    instance_id: Option<String>,
+) -> Result<std::collections::HashMap<String, String>, String> {
+    let mods_dir = instance_id
+        .as_deref()
+        .and_then(|id| Instance::load(id))
+        .map(|inst| inst.mods_dir());
+    Ok(repos::resolve_mod_icon_urls_for(&filenames, mods_dir.as_deref()).await)
 }
 
 /// Kurulumdaki modların güncellemelerini Modrinth'ten sor (hash ile).

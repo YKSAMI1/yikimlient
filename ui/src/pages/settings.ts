@@ -1,79 +1,6 @@
-import { currentAccount, headAttrs, headUrl, icon, invoke, aktifHesapAdi, fileSrc, kacisHtml, openModal, openLoginModal, state, toast, applyWorld, refreshState, openPath, openExternal, navigate } from "../main";
+import { currentAccount, headAttrs, headUrl, icon, invoke, aktifHesapAdi, fileSrc, kacisHtml, openModal, openLoginModal, state, toast, applyWorld, refreshState, openPath, openExternal } from "../main";
 import { guvenlikKartiCiz, guvenlikYoklamayiDurdur, hesapCarpi } from "../guvenlik";
 import { SAHNE_ARTLARI, sahneArkaCiz, rastgeleSahne } from "../sahne/arkaplan";
-
-/* Altı dünya — her kart o dünyanın kendi zemininde mini önizleme taşır.
-   Diğer denemeler (Devre Panosu, Kategori Standardı, Karanlık Oda, Kumaş,
-   Perde, Buzul, Skala) kaldırıldı: hepsi aynı düzenin sadece farklı arka
-   planıydı. Kalan her dünya kendi kimliğini taşır; rengi ve köşesi ayrıca
-   özelleştirilebilir (aşağıdaki "Bu dünyayı özelleştir" paneli). */
-const WORLDS = [
-  {
-    id: "modern", name: "Modern", desc: "Üst sekme şeridi, tam sahne, sağ kart, alt durum çubuğu",
-    bg: "#0c0a09", panel: "#17120f", line: "#2c241e", text: "#f4ece2", dim: "#8a7b6c", accent: "#ff5a1f",
-  },
-  {
-    id: "sahne", name: "Sahne", desc: "Imperial uslübü — ortada karakter, piksel yazı, sarı blok butonlar",
-    bg: "#0d0e12", panel: "#17181f", line: "#2a2c3a", text: "#f2edde", dim: "#71695c", accent: "#ffd83d",
-  },
-  {
-    id: "sokum", name: "Söküm Sahası", desc: "Sıcak işlik zemini, kızıl turuncu, keskin köşe",
-    bg: "#14100c", panel: "#201a14", line: "#382c1f", text: "#f2e9dd", dim: "#7d7264", accent: "#ff5a24",
-  },
-  {
-    id: "afis", name: "Afiş Provası", desc: "Baskı kâğıdı, sert mürekkep çizgi, ofset gölge",
-    bg: "#f3ecdd", panel: "#faf6ea", line: "#16130c", text: "#16130c", dim: "#8a7f6b", accent: "#ff4d00",
-  },
-  {
-    id: "sira", name: "Sıra Düzeni", desc: "Navigasyon ÜSTTE — yatay hap şerit, makine yeşili",
-    bg: "#0e1112", panel: "#171b1c", line: "#2a3134", text: "#edf2e6", dim: "#6c7568", accent: "#a3e635",
-  },
-  {
-    id: "rihtim", name: "Rıhtım", desc: "Yüzen cam dock altta ortada — gece lacivert, deniz feneri teal",
-    bg: "#0a0f18", panel: "#111a29", line: "#22304a", text: "#e6effa", dim: "#5e6d85", accent: "#2fd6c3",
-  },
-];
-
-/** Kaldırılan dünyalar eski config'lerde kalmış olabilir → modern'e düşür. */
-const KALDIRILAN: Record<string, string> = {
-  pano: "modern", standart: "modern", oda: "modern", kumas: "modern", perde: "modern", buz: "modern", skala: "modern",
-};
-
-/// Dünyanın mini önizlemesi: kendi paletiyle pano + 3 hat + lambalar
-function worldPreview(w: typeof WORLDS[number]): string {
-  // Modern dünyanın kendi iskeleti var: üst sekme şeridi, tam sahne,
-  // sağ cam kart, alt durum çubuğu. Jenerik cetvel önizlemesi burada
-  // yanıltıcı olurdu, bu yüzden ayrı çizilir.
-  if (w.id === "modern") {
-    return `
-      <span class="wc-preview wc-modern" style="background:${w.bg}; border-bottom:1px solid ${w.line}">
-        <span class="wc-md-nav">
-          <i></i><i class="on" style="background:${w.accent}"></i><i></i><i></i><i></i>
-        </span>
-        <span class="wc-md-stage" style="background:
-          radial-gradient(60px 34px at 34% 74%, rgba(255,106,26,0.42), transparent 72%),
-          linear-gradient(180deg, #2a0d13 0%, #4a1119 46%, ${w.bg} 100%)"></span>
-        <span class="wc-md-char"></span>
-        <span class="wc-md-card" style="background:${w.panel}; border-color:${w.line}">
-          <i class="bar" style="background:${w.line}"></i>
-          <i class="bar kisa" style="background:${w.line}"></i>
-          <i class="btn" style="background:${w.accent}"></i>
-        </span>
-        <span class="wc-md-foot" style="background:${w.panel}; border-top:1px solid ${w.line}"></span>
-      </span>`;
-  }
-  const row = (y: number, wpx: number, lampColor: string, alpha = 1) => `
-    <div class="wc-row" style="top:${y}px; left:14px; width:${wpx}%; background:${w.dim}; opacity:${alpha}"></div>
-    <div class="wc-lamp" style="top:${y - 1}px; left:6px; background:${lampColor}"></div>`;
-  return `
-    <span class="wc-preview" style="background:${w.bg}; border-bottom:1px solid ${w.line}">
-      <span class="wc-bar" style="top:0; background:${w.panel}; border-bottom:1px solid ${w.line}"></span>
-      <span class="wc-row" style="top:5px; left:8px; width:26px; height:3px; background:${w.accent}"></span>
-      ${row(30, 55, w.accent)}
-      ${row(46, 40, "#3ecf8e")}
-      ${row(62, 47, "#3ecf8e")}
-    </span>`;
-}
 
 /** "Bu pencere: X" göstergesini doldur (süreç-içi `--hesap` farkı dahil). */
 async function secimBilgisiGuncelle(bilgi: Element): Promise<void> {
@@ -117,13 +44,6 @@ export function renderSettings(root: HTMLElement): void {
   // DİKKAT: refreshState() state.config'i YENİ nesneyle değiştirir; save() sonrası
   // ölü nesneye yazmamak için cfg her kayıttan sonra tazelenir (save() içinde).
   let cfg = state.config;
-  // eski tema değerlerini yaşayan dünyalara eşle (varsayılan: modern)
-  const legacy: Record<string, string> = { dark: "modern", neon: "modern", light: "modern", orange: "modern", anons: "modern", ...KALDIRILAN };
-  const activeTheme = legacy[cfg.theme] ?? cfg.theme;
-  const ozel = (cfg.tema_ozel || {})[activeTheme] || {};
-  const dTop = WORLDS.find((w) => w.id === activeTheme) || WORLDS[0];
-  const temaAccent = (ozel.accent || "").trim();
-  const temaRadius = ozel.radius || "";
   // dinamik sürüm — Tauri'nin kendi getVersion()'undan
   try {
     const app = (window as any).__TAURI__?.app;
@@ -173,57 +93,8 @@ export function renderSettings(root: HTMLElement): void {
     <div id="guvenlik-karti" class="anim-fade-up"></div>
 
     <div class="card set-card anim-fade-up">
-      <h3>${icon("image")} Görsel Dünya</h3>
-      <p class="set-sub">Arayüzün dünyasını seç — hepsi aynı düzen, farklı karakter. Anında uygulanır.</p>
-      <div class="world-grid">
-        ${WORLDS.map((w) => `
-          <button class="world-card ${activeTheme === w.id ? "sel" : ""}" data-t="${w.id}">
-            ${worldPreview(w)}
-            <span class="wc-body">
-              <b>${w.name}</b>
-              <span>${w.desc}</span>
-            </span>
-            ${activeTheme === w.id ? `<span class="sel-tag">SEÇİLİ</span>` : ""}
-            ${w.id === "modern" ? `<span class="yeni-tag">YENİ</span>` : ""}
-          </button>`).join("")}
-      </div>
-      <div class="row-between" style="margin-top:14px">
-        <div>
-          <div style="font-size:12.5px; font-weight:600">Skin Merkezi</div>
-          <div style="font-size:11.5px; color:var(--text-dim)">Skinlerini düzenle, giy; Mojang pelerinlerini tak.</div>
-        </div>
-        <button class="btn ghost sm" id="skins-alani">${icon("shirt")} Aç</button>
-      </div>
-      <div class="tema-ozel" id="tema-ozel">
-        <div class="tema-ozel-bas">
-          ${icon("picker")}
-          <div>
-            <b>Bu dünyayı özelleştir — ${dTop.name}</b>
-            <small>Sadece bu tema için geçerli. Renk ve köşe değişir, düzen aynı kalır.</small>
-          </div>
-          <button class="btn ghost sm" id="tema-sifirla" title="Bu dünyanın tüm özelleştirmelerini sil">${icon("undo")} Sıfırla</button>
-        </div>
-        <div class="tema-ozel-satir">
-          <span class="to-etiket">Vurgu rengi</span>
-          <div class="to-kontrol">
-            <button class="tema-renk${temaAccent ? "" : " aktif"}" data-renk="" style="--sw:${dTop.accent}" title="Dünya rengi"></button>
-            ${["#ff5a24", "#ffd83d", "#a3e635", "#2fd6c3", "#5b9dff", "#c084fc", "#ff4d8d", "#f5f5f5"].map((c) =>
-              `<button class="tema-renk${temaAccent.toLowerCase() === c ? " aktif" : ""}" data-renk="${c}" style="--sw:${c}"></button>`).join("")}
-            <label class="tema-renk-ozel" title="Özel renk">
-              <input type="color" id="tema-accent-pick" value="${temaAccent || dTop.accent}" />
-            </label>
-          </div>
-        </div>
-        <div class="tema-ozel-satir">
-          <span class="to-etiket">Köşe</span>
-          <div class="sk-edit-seg" id="tema-radius">
-            ${[["", "Dünya"], ["keskin", "Keskin"], ["yumusak", "Yumuşak"], ["hap", "Hap"]].map(([v, l]) =>
-              `<button class="seg-btn${temaRadius === v ? " aktif" : ""}" data-r="${v}">${l}</button>`).join("")}
-          </div>
-          <button class="btn sm to-ornek" id="tema-ornek" type="button">Örnek buton</button>
-        </div>
-      </div>
-
+      <h3>${icon("image")} Sahne</h3>
+      <p class="set-sub">Karakterinin arkasındaki piksel manzarayı ya da kendi fotoğrafını seç. Anında uygulanır.</p>
       <div class="sahne-art-secim" id="sahne-art-secim">
         <div class="sas-bas">
           <b>Sahne arka planı</b>
@@ -235,7 +106,7 @@ export function renderSettings(root: HTMLElement): void {
 
     <div class="card set-card anim-fade-up">
       <h3>${icon("sparkles")} Ambiens &amp; İmleç</h3>
-      <p class="set-sub">Dünyanızı hareketlendir: her temanın kendi ambiens parçacık efekti vardır; imleç simgesi de seçilebilir.</p>
+      <p class="set-sub">Arayüzü hareketlendir: ambiens parçacık efekti ve imleç simgesi seçilebilir.</p>
       <div class="row-between">
         <div>
           <b style="font-size:13px">Ambiens parçacıklar</b>
@@ -251,7 +122,7 @@ export function renderSettings(root: HTMLElement): void {
       <div class="row-between" style="margin-top:12px">
         <div>
           <b style="font-size:13px">Fare imleci</b>
-          <div style="font-size:11.5px; color:var(--text-dim)">Launcher içindeki fare simgesi — temasının rengiyle boyunca güncellenir.</div>
+          <div style="font-size:11.5px; color:var(--text-dim)">Launcher içindeki fare simgesi — arayüzün rengiyle boyunca güncellenir.</div>
         </div>
         <select class="input" id="cursor-style" style="width:130px">
           <option value="standart" ${!cfg.cursor_style || cfg.cursor_style === "standart" ? "selected" : ""}>Sistem</option>
@@ -366,59 +237,6 @@ export function renderSettings(root: HTMLElement): void {
       renderSettings(root);
       toast("Hesap kaldırıldı");
     });
-  });
-
-  // dünya kartları — anında önizleme, kaydet change'de
-  root.querySelectorAll(".world-card").forEach((c) =>
-    c.addEventListener("click", async () => {
-      state.config.theme = (c as HTMLElement).dataset.t!;
-      applyWorld(); // canlı önizleme
-      await save();
-      renderSettings(root); // özelleştirme paneli yeni dünyaya geçsin
-    })
-  );
-  root.querySelector("#skins-alani")?.addEventListener("click", () => navigate("skins"));
-
-  // ---- dünya başına özelleştirme (renk + köşe) ----
-  const temaOzel = (): Record<string, { accent?: string; radius?: string }> =>
-    (state.config.tema_ozel ||= {});
-  const ozelYaz = async (alan: "accent" | "radius", deger: string) => {
-    const kayit = (temaOzel()[activeTheme] ||= {});
-    kayit[alan] = deger;
-    if (!kayit.accent && !kayit.radius) delete temaOzel()[activeTheme];
-    applyWorld();
-    await save();
-  };
-  root.querySelectorAll(".tema-renk").forEach((b) =>
-    b.addEventListener("click", async () => {
-      const renk = (b as HTMLElement).dataset.renk || "";
-      root.querySelectorAll(".tema-renk").forEach((x) => x.classList.toggle("aktif", x === b));
-      await ozelYaz("accent", renk);
-      toast(renk ? "Vurgu rengi güncellendi" : "Dünya rengine dönüldü");
-    })
-  );
-  const temaPick = root.querySelector("#tema-accent-pick") as HTMLInputElement | null;
-  temaPick?.addEventListener("input", () => {
-    state.config.tema_ozel ||= {};
-    (state.config.tema_ozel[activeTheme] ||= {}).accent = temaPick.value;
-    applyWorld();
-  });
-  temaPick?.addEventListener("change", async () => {
-    await save();
-    toast("Vurgu rengi kaydedildi");
-  });
-  root.querySelectorAll("#tema-radius .seg-btn").forEach((b) =>
-    b.addEventListener("click", async () => {
-      root.querySelectorAll("#tema-radius .seg-btn").forEach((x) => x.classList.toggle("aktif", x === b));
-      await ozelYaz("radius", (b as HTMLElement).dataset.r || "");
-    })
-  );
-  root.querySelector("#tema-sifirla")?.addEventListener("click", async () => {
-    delete temaOzel()[activeTheme];
-    applyWorld();
-    await save();
-    renderSettings(root);
-    toast("Bu dünyanın özelleştirmesi sıfırlandı");
   });
 
   // ---- sahne arka planı: piksel manzara seçimi (canlı minik önizleme) ----

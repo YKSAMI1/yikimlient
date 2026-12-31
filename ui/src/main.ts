@@ -124,48 +124,21 @@ const renderUserCard = renderAccountPill;
    ------------------------------------------------------------ */
 export function applyWorld(): void {
   if (!state.config) return;
-  const t = state.config.theme as string;
   const root = document.documentElement;
-  const legacy: Record<string, string> = { dark: "modern", neon: "modern", light: "modern", orange: "modern", anons: "modern", pano: "modern", standart: "modern", oda: "modern", kumas: "modern", perde: "modern", buz: "modern", skala: "modern" };
-  // "custom" eski bir değer: modern dünyada yaşar; bilinmeyen/boş → modern (varsayılan)
-  const world = t === "custom" ? "modern" : (legacy[t] ?? t) || "modern";
-
-  // Dünya başına özelleştirme: her temanın kendi vurgu rengi + köşesi olabilir.
-  // (Eski global custom_accent yalnız "sahne" için geriye dönük yedek olarak kalır.)
-  const ozel = (state.config.tema_ozel || {})[world] || {};
-  const geriye = world === "sahne" ? state.config.custom_accent : "";
-  const accent = String(ozel.accent || geriye || "").trim();
-  root.setAttribute("data-world", world);
-  if (accent && /^#[0-9a-fA-F]{3,8}$/.test(accent)) {
-    root.setAttribute("data-world-custom", "1");
-    root.style.setProperty("--custom-accent", accent);
-  } else {
-    root.removeAttribute("data-world-custom");
-    root.style.removeProperty("--custom-accent");
-  }
-  // Köşe: keskin | yumusak | hap — boşsa dünyanın kendi köşe dili geçerli
-  const radius = String(ozel.radius || "");
-  const gecerliRadius = radius === "keskin" || radius === "yumusak" || radius === "hap";
-  if (gecerliRadius) {
-    root.setAttribute("data-radius", radius);
-  } else {
-    root.removeAttribute("data-radius");
-  }
-  // Açılış parlaması (v0.10.53): seçili dünya/renk/köşe ilk boyamadan ÖNCE
-  // uygulanabilsin diye index.html'deki satır içi betik bu önbelleği okur.
-  // state.config henüz gelmeden "Sahne" düzeni görünmesin.
+  // Tek arayüz dünyası: Modern. Tema seçimi kaldırıldı; eski config'lerde
+  // kalmış tema/renk/köşe değerleri yok sayılır.
+  root.setAttribute("data-world", "modern");
+  root.removeAttribute("data-world-custom");
+  root.style.removeProperty("--custom-accent");
+  root.removeAttribute("data-radius");
+  // Açılış parlaması: index.html'deki satır içi betik bu önbelleği okur.
   try {
-    const gecerliAccent = accent && /^#[0-9a-fA-F]{3,8}$/.test(accent);
     localStorage.setItem(
       "yikim-tema-onbellek",
-      JSON.stringify({
-        world,
-        accent: gecerliAccent ? accent : "",
-        radius: gecerliRadius ? radius : "",
-      }),
+      JSON.stringify({ world: "modern", accent: "", radius: "" }),
     );
   } catch { /* depolama kapalıysa sorun değil */ }
-  // Ambiens parçacıklar + özel imleç — dünyaya ve ayarlara bağlı
+  // Ambiens parçacıklar + özel imleç - ayarlara bağlı
   applyFx();
   applyCursor();
 }
@@ -1168,7 +1141,7 @@ async function dinleYikimpackAc(): Promise<void> {
   });
 }
 
-/// Paket kurulumu BİTTİĞİNDE: o kurulumun LOG sayfasını kendiliğinden aç
+/// Paket kurulumu BİTTİĞİNDE: o kurulumun MODLAR sayfasını kendiliğinden aç
 /// + özel bildirim sesi çal (kullanıcı "ne oldu, indi mi?" diye sormasın).
 async function dinlePaketHazir(): Promise<void> {
   const { packKartBitti } = await import("./pack-kur");
@@ -1179,10 +1152,10 @@ async function dinlePaketHazir(): Promise<void> {
     // kullanıcı ilk ekranda en yeni paketi görür.
     if (instId) launch.sonOynananId = instId;
     bitisSesi();
-    bildirimEkle("kurulum", `${ad} hazır`, "Kurulum tamamlandı — log sayfası açıldı");
+    bildirimEkle("kurulum", `${ad} hazır`, "Kurulum tamamlandı — modlar sayfası açıldı");
     packKartBitti(instId);
-    if (instId) navigate("instances", `${instId}|log`);
-    toast(`${ad} kuruldu — log sayfası açıldı`, "ok");
+    if (instId) navigate("instances", `${instId}|mods`);
+    toast(`${ad} kuruldu — modlar sayfası açıldı`, "ok");
   });
 }
 

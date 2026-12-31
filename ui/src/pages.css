@@ -962,10 +962,11 @@ input.search-in.input, .search-in.input {
 .skin-ekle span { font-size: 11px; color: var(--text-faint); }
 .skin-ekle.uzerinde { border-color: var(--accent); background: var(--accent-dim); }
 
-.skin-pelerin-serit { display: flex; align-items: stretch; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+.skin-pelerin-serit { display: flex; align-items: flex-start; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
 .skin-pelerin {
-  position: relative; box-sizing: border-box;
+  position: relative; box-sizing: border-box; overflow: hidden;
   flex: 0 0 100px; width: 100px; min-width: 100px; max-width: 100px;
+  height: 134px; min-height: 134px; max-height: 134px;
   display: flex; flex-direction: column; align-items: center; gap: 5px;
   padding: 7px; border: 1px solid var(--hairline); border-radius: var(--radius-sm);
   background: var(--bg1); cursor: pointer; color: var(--text-dim);
@@ -977,16 +978,18 @@ input.search-in.input, .search-in.input {
   background: color-mix(in srgb, var(--accent) 8%, var(--bg1));
 }
 .skin-pelerin-tuval {
-  width: 100%; height: auto; image-rendering: pixelated; display: block;
+  width: 60px; min-width: 60px; max-width: 60px; height: 96px; min-height: 96px; max-height: 96px;
+  flex: 0 0 96px; image-rendering: pixelated; display: block;
   background:
     repeating-conic-gradient(var(--bg3) 0% 25%, var(--bg2) 25% 50%) 0 0 / 10px 10px;
 }
 .skin-pelerin-ad {
-  font-size: 10.5px; font-weight: 600; width: 100%; min-width: 0; max-width: 100%;
+  font-size: 10.5px; line-height: 14px; height: 14px; font-weight: 600;
+  width: 100%; min-width: 0; max-width: 100%;
   text-align: center;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.skin-pelerin-yok { font-size: 22px; color: var(--text-faint); line-height: 44px; }
+.skin-pelerin-yok { font-size: 22px; color: var(--text-faint); height: 96px; line-height: 96px; }
 .skin-pelerin:hover .skin-sil { opacity: 1; }
 .skin-pelerin .skin-rozet { position: absolute; top: 4px; right: 4px; font-size: 8.5px; padding: 1px 4px; }
 /* Kaydet düğmesinin durumu: başarıda yeşil, hatada kırmızı — "basılı mı

@@ -193,7 +193,6 @@ function iskelet(ad: string, yerel: boolean): string {
               <span id="sk-aktif-ad">yükleniyor…</span>
             </div>
             <div class="skin-eylemler">
-              <button class="btn primary" id="sk-giy" disabled>Bu Skini Giy</button>
               <button class="btn" id="sk-yedek" style="display:none">${icon("undo")} Yedeği Geri Yükle</button>
             </div>
           </div>
@@ -257,7 +256,6 @@ function baglantilar(root: HTMLElement, hesapId: string): void {
   root.querySelector("#sk-duzenle")?.addEventListener("click", () => void editorAc(root, hesapId));
   // Kozmetikler ayrı sayfa ama Skin Merkezi'nin altında keşfedilsin.
   root.querySelector("#sk-kozmetik")?.addEventListener("click", () => navigate("kozmetik"));
-  root.querySelector("#sk-giy")?.addEventListener("click", () => void giy(root, hesapId));
   root.querySelector("#sk-yedek")?.addEventListener("click", () => void yedekGeri(root, hesapId));
 
   const ekle = root.querySelector("#sk-ekle") as HTMLElement;
@@ -286,22 +284,18 @@ function baglantilar(root: HTMLElement, hesapId: string): void {
     if (f) void dosyaEkle(root, hesapId, f);
   });
 
-  const kartTik = (kapsayici: string, cift: () => void) => {
+  // Tek tıkla seç ve doğrudan giy (onay penceresi yok).
+  const kartTik = (kapsayici: string) => {
     const k = root.querySelector(kapsayici) as HTMLElement;
     k?.addEventListener("click", (e) => {
       const kart = (e.target as HTMLElement).closest<HTMLElement>(".skin-kart");
       if (!kart || (e.target as HTMLElement).closest(".skin-sil")) return;
       kartSec(root, kart);
-    });
-    k?.addEventListener("dblclick", (e) => {
-      const kart = (e.target as HTMLElement).closest<HTMLElement>(".skin-kart");
-      if (!kart || (e.target as HTMLElement).closest(".skin-sil")) return;
-      kartSec(root, kart);
-      cift();
+      void giy(root, hesapId);
     });
   };
-  kartTik("#sk-kitaplik", () => void giy(root, hesapId));
-  kartTik("#sk-varsayilan", () => void giy(root, hesapId));
+  kartTik("#sk-kitaplik");
+  kartTik("#sk-varsayilan");
 
   root.querySelector("#sk-kitaplik")?.addEventListener("click", (e) => {
     const sil = (e.target as HTMLElement).closest<HTMLElement>(".skin-sil");
@@ -545,11 +539,6 @@ function ciz(root: HTMLElement): void {
       : k
         ? `${k.ad} · ${k.slim ? "Slim" : "Wide"}`
         : "skin seç";
-  }
-  const giyBtn = root.querySelector("#sk-giy") as HTMLButtonElement;
-  if (giyBtn) {
-    giyBtn.disabled = !secili || mesgul;
-    giyBtn.textContent = mesgul ? "Bekle…" : "Bu Skini Giy";
   }
   const yedekBtn = root.querySelector("#sk-yedek") as HTMLButtonElement;
   if (yedekBtn) yedekBtn.style.display = hub.yedek_var ? "" : "none";
@@ -811,14 +800,6 @@ async function giy(root: HTMLElement, hesapId: string): Promise<void> {
   if (!secili || mesgul) return;
   const sec = secili;
   const yerel = currentAccount()?.kind !== "microsoft";
-  const onay = await onaySor(
-    "Skini giy",
-    yerel
-      ? `<b>${kacis(sec.ad)}</b> bu cihazda hemen uygulanacak ve YIKIMLient kullanan herkeste görünecek. Mojang'a yüklenmez; SkinsRestorer'lı sunucularda görünmesi için sağdaki <b>Sunucu Skini</b> komutunu kullanabilirsin. Onaylıyor musun?`
-      : `<b>${kacis(sec.ad)}</b> önce bu cihazda hemen uygulanacak, sonra Mojang hesabına yazılacak. Mojang yazmayı reddederse (bekleme süresi) skin yine görünür ve 1 dakika içinde otomatik tekrar denenir. Onaylıyor musun?`,
-    "Giy",
-  );
-  if (!onay) return;
   mesgul = true;
   ciz(root);
   try {

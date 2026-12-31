@@ -625,6 +625,14 @@ function populerBaslat(): void {
   lastVersion = ver;
   lastLoader = ["resourcepack", "shader", "world", "datapack"].includes(kind) ? "" : ldr;
   akisBaslat(async (offset, limit) => {
+    // Dünyalar Modrinth'te ayrı tür değil: CurseForge (classId 17) + Modrinth
+    // birleşik listesi backend'den gelir.
+    if (kind === "world") {
+      const resp = (await invoke("cmd_repos_search", {
+        query: "", kind: "world", versions: lastVersion ? [lastVersion] : [], loader: "", offset, limit,
+      })) as { results: SearchResult[] };
+      return resp.results || [];
+    }
     try {
       return await modrinthPopuler(offset, limit);
     } catch {

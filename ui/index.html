@@ -5,25 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>YIKIMLient</title>
     <script>
-      // Açılış parlamasını önle (v0.10.53): seçili dünya (tema), vurgu rengi ve
-      // köşe dili kayıtlı önbellekten İLK BOYAMADAN ÖNCE uygulanır. main.ts
-      // applyWorld() her çağrıda bu önbelleği günceller.
+      // Açılış parlamasını önle: tek arayüz dünyası Modern. Eski sürümlerden
+      // kalan tema önbelleği (farklı dünya/renk/köşe) temizlenir.
       (function () {
+        document.documentElement.setAttribute("data-world", "modern");
         try {
-          var ham = localStorage.getItem("yikim-tema-onbellek");
-          if (!ham) { document.documentElement.setAttribute("data-world", "modern"); return; }
-          var t = JSON.parse(ham) || {};
-          var eski = { dark: "modern", neon: "modern", light: "modern", orange: "modern", anons: "modern", pano: "modern", standart: "modern", oda: "modern", kumas: "modern", perde: "modern", buz: "modern", skala: "modern" };
-          var dunya = t.world === "custom" ? "modern" : (eski[t.world] || t.world || "modern");
-          if (dunya) document.documentElement.setAttribute("data-world", String(dunya));
-          if (t.accent && /^#[0-9a-fA-F]{3,8}$/.test(t.accent)) {
-            document.documentElement.setAttribute("data-world-custom", "1");
-            document.documentElement.style.setProperty("--custom-accent", t.accent);
-          }
-          if (t.radius === "keskin" || t.radius === "yumusak" || t.radius === "hap") {
-            document.documentElement.setAttribute("data-radius", t.radius);
-          }
-        } catch (e) { /* önbellek yoksa varsayılan */ }
+          localStorage.setItem("yikim-tema-onbellek", JSON.stringify({ world: "modern", accent: "", radius: "" }));
+        } catch (e) { /* depolama kapalıysa sorun değil */ }
       })();
     </script>
     <link rel="stylesheet" href="/src/theme.css" />

@@ -443,9 +443,9 @@ function renderDetail(root: HTMLElement, id: string, ilkSekme?: TabId): void {
       ({ mods: tabMods, content: tabContent, java: tabJava, log: tabLog, analytics: tabAnalytics, settings: tabSettings })[tab](content, inst);
     });
   });
-  // Paket açılınca LOG sekmesi gelsin (kullanıcı isteği): "ne oldu / başladı mı"
-  // cevabı ilk ekranda görünür. Yeni kurulumda gelen `ilkSekme` yine öncelikli.
-  const hedefSekme = ilkSekme && SEKME_SIRA.includes(ilkSekme) ? ilkSekme : "log";
+  // Varsayılan sekme MODLAR (kullanıcı isteği): paket kurulunca modlar ve
+  // görselleri doğrudan görünsün. Yeni kurulumda gelen `ilkSekme` öncelikli.
+  const hedefSekme = ilkSekme && SEKME_SIRA.includes(ilkSekme) ? ilkSekme : "mods";
   const hedef = [...root.querySelectorAll<HTMLElement>(".tab")].find((t) => t.dataset.tab === hedefSekme)
     ?? (root.querySelectorAll(".tab")[0] as HTMLElement);
   hedef.click();
@@ -700,8 +700,11 @@ async function tabMods(content: HTMLElement, inst: any): Promise<void> {
     (content.querySelector("#mod-search") as HTMLInputElement | null)?.value ?? "";
   void (async () => {
     const logo = await zamanAsimi(
-      invoke("cmd_resolve_mod_icons", { filenames: mods.map((m) => m.filename) }) as Promise<Record<string, string>>,
-      20000,
+      invoke("cmd_resolve_mod_icons", {
+        filenames: mods.map((m) => m.filename),
+        instanceId: inst.id,
+      }) as Promise<Record<string, string>>,
+      60000,
     );
     if (logo && Object.keys(logo).length) {
       icons = logo;

@@ -392,42 +392,199 @@ fn human_query_from_filename(filename: &str) -> Option<String> {
     if words.is_empty() { None } else { Some(words.join(" ")) }
 }
 
+/// Mod logo önbelleği: `<app_dir>/cache/mod-icons.json` (jar adı → logo URL).
+fn icon_cache_yolu() -> std::path::PathBuf {
+    crate::core::app_dir().join("cache").join("mod-icons.json")
+}
+
+fn icon_cache_oku() -> std::collections::HashMap<String, String> {
+    std::fs::read(icon_cache_yolu())
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default()
+}
+
+fn icon_cache_yaz(map: &std::collections::HashMap<String, String>) {
+    let yol = icon_cache_yolu();
+    if let Some(ust) = yol.parent() {
+        let _ = std::fs::create_dir_all(ust);
+    }
+    if let Ok(b) = serde_json::to_vec(map) {
+        let _ = std::fs::write(&yol, b);
+    }
+}
+
+/// Kurulumdaki jar'ların SHA-1 özetinden Modrinth proje ikonlarını toplu bulur.
+/// Dosyanın kendisi tanındığı için jar adı ne olursa olsun (ör. YIKIM/SMP özel
+/// yeniden paketlenmiş dosyalar) doğru modun ikonu gelir.
+async fn modrinth_icons_by_hash(
+    mods_dir: &std::path::Path,
+    dosyalar: &[String],
+) -> std::collections::HashMap<String, String> {
+    use sha1::{Digest, Sha1};
+    use std::collections::HashMap;
+    let mut cikti: HashMap<String, String> = HashMap::new();
+    let mut hash_ad: Vec<(String, String)> = Vec::new();
+    for ad in dosyalar {
+        let yol = mods_dir.join(ad);
+        let Ok(meta) = std::fs::metadata(&yol) else { continue };
+        // Aşırı büyük dosyaları (video/yanlış kayıt) okumaya çalışma.
+        if !meta.is_file() || meta.len() > 100 * 1024 * 1024 { continue; }
+        let Ok(veri) = std::fs::read(&yol) else { continue };
+        let mut h = Sha1::new();
+        h.update(&veri);
+        hash_ad.push((hex::encode(h.finalize()), ad.clone()));
+    }
+    if hash_ad.is_empty() {
+        return cikti;
+    }
+    let hashler: Vec<String> = hash_ad.iter().map(|(h, _)| h.clone()).collect();
+    let govde = serde_json::json!({ "hashes": hashler, "algorithm": "sha1" });
+    let istek = http_client()
+        .post("https://api.modrinth.com/v2/version_files")
+        .json(&govde);
+    let js: Option<serde_json::Value> = tokio::time::timeout(
+        std::time::Duration::from_secs(8),
+        async {
+            let r = istek.send().await.ok()?;
+            if !r.status().is_success() { return None; }
+            r.json::<serde_json::Value>().await.ok()
+        },
+    )
+    .await
+    .ok()
+    .flatten();
+    let Some(js) = js else { return cikti };
+
+    let mut proje_adlari: HashMap<String, Vec<String>> = HashMap::new();
+    for (h, ad) in &hash_ad {
+        if let Some(pid) = js.get(h).and_then(|v| v["project_id"].as_str()) {
+            if !pid.is_empty() {
+                proje_adlari.entry(pid.to_string()).or_default().push(ad.clone());
+            }
+        }
+    }
+    if proje_adlari.is_empty() {
+        return cikti;
+    }
+    let idler: Vec<String> = proje_adlari.keys().cloned().collect();
+    let ids_s = serde_json::to_string(&idler).unwrap_or_else(|_| "[]".into());
+    let url = format!(
+        "https://api.modrinth.com/v2/projects?ids={}",
+        urlencoding::encode(&ids_s)
+    );
+    let istek2 = http_client().get(&url);
+    let projeler: Option<serde_json::Value> = tokio::time::timeout(
+        std::time::Duration::from_secs(8),
+        async {
+            let r = istek2.send().await.ok()?;
+            if !r.status().is_success() { return None; }
+            r.json::<serde_json::Value>().await.ok()
+        },
+    )
+    .await
+    .ok()
+    .flatten();
+    let Some(projeler) = projeler else { return cikti };
+    if let Some(arr) = projeler.as_array() {
+        for p in arr {
+            let pid = p["id"].as_str().unwrap_or("");
+            let icon = p["icon_url"].as_str().unwrap_or("");
+            if pid.is_empty() || icon.is_empty() { continue; }
+            if let Some(adlar) = proje_adlari.get(pid) {
+                for ad in adlar {
+                    cikti.insert(ad.clone(), icon.to_string());
+                }
+            }
+        }
+    }
+    cikti
+}
+
 /// Verilen jar adları için Modrinth logo URL'leri çözer (paralel, hatayı yutar).
-/// Strateji: slug direkt -> slug'lı arama (loader facet'li) -> boşluklu ad araması.
-pub async fn resolve_mod_icon_urls(filenames: &[String]) -> std::collections::HashMap<String, String> {
-    let mut tasks = Vec::new();
+/// Sıra: YIKIM özel ikonu → önbellek → jar SHA-1 (kesin) → slug → ad araması.
+/// `mods_dir` verilirse hash ile dosyanın kendisi tanınır; verilmezse eski
+/// ad-tabanlı yol kullanılır.
+pub async fn resolve_mod_icon_urls_for(
+    filenames: &[String],
+    mods_dir: Option<&std::path::Path>,
+) -> std::collections::HashMap<String, String> {
+    use std::collections::HashMap;
+    let mut onbellek = icon_cache_oku();
+    let mut out: HashMap<String, String> = HashMap::new();
+    let mut kalan: Vec<String> = Vec::new();
     for f in filenames {
-        let f = f.clone();
+        if f.to_ascii_lowercase().starts_with("yikim") {
+            // YIKIM modları (çekirdek, Plus, Compose, Config...) — Modrinth'te
+            // yok; kendi işaretimiz. Ağ çağrısı harcamayalım.
+            out.insert(f.clone(), crate::yikim_mod::YIKIM_ICON_DATA_URI.to_string());
+        } else if let Some(icon) = onbellek.get(f).filter(|s| !s.is_empty()) {
+            out.insert(f.clone(), icon.clone());
+        } else {
+            kalan.push(f.clone());
+        }
+    }
+
+    let mut yeni_cache = false;
+    if let Some(dir) = mods_dir {
+        if !kalan.is_empty() {
+            let bulunan = modrinth_icons_by_hash(dir, &kalan).await;
+            for (ad, icon) in bulunan {
+                onbellek.insert(ad.clone(), icon.clone());
+                out.insert(ad, icon);
+                yeni_cache = true;
+            }
+        }
+    }
+
+    // Hash ile bulunamayanlar: dosya adından slug / arama (her biri 8 sn sınır).
+    let eksik: Vec<String> = kalan
+        .into_iter()
+        .filter(|f| !out.contains_key(f))
+        .collect();
+    let mut tasks = Vec::new();
+    for f in eksik {
         tasks.push(tokio::spawn(async move {
-            // dosya adından loader tahmini (facet için)
             let low = f.to_ascii_lowercase();
             let loader = if low.contains("fabric") { Some("fabric") }
                 else if low.contains("forge") { Some("forge") }
                 else if low.contains("neoforge") { Some("neoforge") }
                 else { None };
-            let mut icon: Option<String> = None;
-            if low.starts_with("yikimlient-") || low.starts_with("yikimplus-") {
-                // YIKIM çekirdeği + Plus — Modrinth'te yok; kendi işaretimiz
-                // (ağ çağrısı harcamayalım, yanlış moda düşmesin).
-                icon = Some(crate::yikim_mod::YIKIM_ICON_DATA_URI.to_string());
-            } else if let Some(slug) = guess_slug_from_filename(&f) {
-                if let Some(u) = modrinth_icon_for(&slug).await { icon = Some(u); }
-            }
-            if icon.is_none() {
-                if let Some(q) = human_query_from_filename(&f) {
-                    if let Some(u) = modrinth_icon_by_search(&q, loader).await { icon = Some(u); }
+            let arama = async {
+                let mut icon: Option<String> = None;
+                if let Some(slug) = guess_slug_from_filename(&f) {
+                    if let Some(u) = modrinth_icon_for(&slug).await { icon = Some(u); }
                 }
-            }
+                if icon.is_none() {
+                    if let Some(q) = human_query_from_filename(&f) {
+                        if let Some(u) = modrinth_icon_by_search(&q, loader).await { icon = Some(u); }
+                    }
+                }
+                icon
+            };
+            let icon = tokio::time::timeout(std::time::Duration::from_secs(8), arama)
+                .await
+                .ok()
+                .flatten();
             (f, icon)
         }));
     }
-    let mut out = std::collections::HashMap::new();
     for t in tasks {
         if let Ok((name, Some(icon))) = t.await {
+            onbellek.insert(name.clone(), icon.clone());
             out.insert(name, icon);
+            yeni_cache = true;
         }
     }
+    if yeni_cache {
+        icon_cache_yaz(&onbellek);
+    }
     out
+}
+
+/// Geriye dönük sarmalayıcı (kurulum klasörü olmadan, ad tabanlı çözüm).
+pub async fn resolve_mod_icon_urls(filenames: &[String]) -> std::collections::HashMap<String, String> {
+    resolve_mod_icon_urls_for(filenames, None).await
 }
 
 // ---------- Modrinth ----------
@@ -472,7 +629,10 @@ async fn modrinth_search(
 /// `versions`: "mod ekle" akışında hedef kurulumun MC sürümü — zorunlu süzgeç
 /// olarak sorguya girer (yanlış sürümlü modlar listelenmesin).
 fn modrinth_facetler(kind: &str, loader: &str, versions: &[String]) -> Vec<Vec<String>> {
-    let mut facets: Vec<Vec<String>> = vec![vec![format!("project_type:{kind}")]];
+    // Modrinth'in "world" proje türü yok; dünya kayıtları "modpack" türünde
+    // aranır (sorguya "world" kelimesi eklenir, aşağıya bak).
+    let facet_kind = if kind == "world" { "modpack" } else { kind };
+    let mut facets: Vec<Vec<String>> = vec![vec![format!("project_type:{facet_kind}")]];
     let yukleyici = crate::instances::loader_normalize(loader);
     if !yukleyici.is_empty() {
         facets.push(vec![format!("categories:{yukleyici}")]);
@@ -500,10 +660,17 @@ async fn modrinth_search_sirali(
     index: &str,
 ) -> Result<Vec<RepoSearchResult>, String> {
     let facets = modrinth_facetler(kind, loader, versions);
+    // Dünya araması Modrinth'te "modpack" türünde yapılır: sorguya "world" ekle.
+    let arama = if kind == "world" {
+        let q = query.trim();
+        if q.is_empty() { "world".to_string() } else { format!("{q} world") }
+    } else {
+        query.to_string()
+    };
     // Modrinth search yalnızca GET destekler (POST 404 döner)
     let url = format!(
         "https://api.modrinth.com/v2/search?query={}&facets={}&index={}&offset={}&limit={}",
-        urlencoding::encode(query),
+        urlencoding::encode(&arama),
         urlencoding::encode(&serde_json::to_string(&facets).unwrap_or_default()),
         index,
         offset,
@@ -599,9 +766,13 @@ fn str_list(v: &serde_json::Value) -> Vec<String> {
 
 // ---------- CurseForge ----------
 
-/// CF classId: 4471 = Modpacks, 4476 = Mods
+/// CF classId: 17 = Worlds, 4471 = Modpacks, 4476 = Mods
 fn cf_class_id(kind: &str) -> u32 {
-    if kind == "modpack" { 4471 } else { 4476 }
+    match kind {
+        "world" => 17,
+        "modpack" => 4471,
+        _ => 4476,
+    }
 }
 
 /// CF modLoaderType: 1 = Forge, 4 = Fabric, 5 = Quilt, 6 = NeoForge, 0 = Any.
@@ -639,7 +810,8 @@ async fn curseforge_search(
         url.push_str(&format!("&gameVersion={}", urlencoding::encode(game_versions[0])));
     }
     // Yükleyici süzgeci gerçekten uygulanır (önceden yok sayılıyordu).
-    let lid = cf_loader_id(loader);
+    // Dünyalar (classId 17) yükleyiciye bağlı değil; süzgeç eklenirse sonuç boşalır.
+    let lid = if kind == "world" { 0 } else { cf_loader_id(loader) };
     if lid != 0 {
         url.push_str(&format!("&modLoaderType={lid}"));
     }
@@ -721,10 +893,11 @@ pub async fn search_all(
     offset: usize,
     limit: usize,
 ) -> Result<(Vec<RepoSearchResult>, bool), String> {
-    // İçerik türleri (doku paketi/shader/dünya/datapack) → Yalnız Modrinth:
+    // İçerik türleri (doku paketi/shader/datapack) → Yalnız Modrinth:
     // CurseForge'un classId haritası bu türlerde güvenilir değil, boş sonuç yerine
-    // sağlam kaynağı sunmak daha iyi.
-    if matches!(kind, "resourcepack" | "shader" | "world" | "datapack") {
+    // sağlam kaynağı sunmak daha iyi. ("world" artık CF classId 17 + Modrinth
+    // modpack("world") olarak aşağıdaki birleşik yoldan gider.)
+    if matches!(kind, "resourcepack" | "shader" | "datapack") {
         let mr = modrinth_search(query, kind, versions, loader, offset, limit).await?;
         return Ok((mr, curseforge_available()));
     }
@@ -764,6 +937,29 @@ pub async fn popular(
     offset: usize,
     limit: usize,
 ) -> Result<Vec<RepoSearchResult>, String> {
+    if kind == "world" {
+        // Dünyalar: CurseForge (classId 17) + Modrinth (modpack, "world") birleşik.
+        let page = limit.clamp(1, 50);
+        let (mr, cf) = tokio::join!(
+            modrinth_search_sirali("world", "world", versions, "", offset, page, "downloads"),
+            curseforge_search("", "world", versions, "", offset, page)
+        );
+        let mut out: Vec<RepoSearchResult> = Vec::new();
+        match mr {
+            Ok(v) => out.extend(v),
+            Err(e) => crate::core::yikim_log(format!("Modrinth dünya listesi başarısız: {e}")),
+        }
+        match cf {
+            Ok(v) => out.extend(v),
+            Err(e) => crate::core::yikim_log(format!("CurseForge dünya listesi başarısız: {e}")),
+        }
+        if out.is_empty() {
+            return Err("dünya listesi alınamadı".into());
+        }
+        out.sort_by(|a, b| b.downloads.cmp(&a.downloads));
+        out.truncate(page);
+        return Ok(out);
+    }
     // index=downloads → sunucu tarafında indirme sırası; offset ile sayfa sayfa akar
     modrinth_search_sirali("", kind, versions, loader, offset, limit.clamp(1, 50), "downloads").await
 }
@@ -2480,5 +2676,22 @@ mod modrinth_facet_testleri {
                 vec!["versions:1.21.11".to_string()],
             ]
         );
+    }
+
+    #[test]
+    fn dunya_curseforge_class_id_17_ve_modrinth_modpack() {
+        assert_eq!(cf_class_id("world"), 17);
+        assert_eq!(cf_class_id("modpack"), 4471);
+        assert_eq!(cf_class_id("mod"), 4476);
+        let f = modrinth_facetler("world", "", &[]);
+        assert_eq!(f, vec![vec!["project_type:modpack".to_string()]]);
+    }
+
+    #[tokio::test]
+    async fn yikim_onekli_modlar_kendi_ikonunu_alir() {
+        let adlar = vec!["yikimcompose-26.3-fabric.jar".to_string(), "yikimconfig-26.3-fabric.jar".to_string()];
+        let sonuc = resolve_mod_icon_urls_for(&adlar, None).await;
+        assert_eq!(sonuc.get(&adlar[0]).map(|s| s.as_str()), Some(crate::yikim_mod::YIKIM_ICON_DATA_URI));
+        assert_eq!(sonuc.get(&adlar[1]).map(|s| s.as_str()), Some(crate::yikim_mod::YIKIM_ICON_DATA_URI));
     }
 }

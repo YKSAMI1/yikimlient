@@ -20,6 +20,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.10.64" date="2026-12-31">
+      <description>
+        <p>Ayarlar sadeleştirildi (tek Modern arayüz, doğrudan sahne seçimi), alt bar YouTube ve Discord butonlarına indirildi, tek tıkla skin giyme, sunucu adı YIKIM SMP, Keşfet'te CurseForge + Modrinth dünyaları ve paket kurulunca modlar sekmesi ile eksiksiz mod görselleri.</p>
+      </description>
+    </release>
     <release version="0.10.63" date="2026-12-31">
       <description>
         <p>Pelerin kartları eşit boyutta, alt barda Discord davet butonu; launcher arka plan döngüleri ve ağ istekleri azaltılarak Windows ve Linux'ta daha hafif hale getirildi.</p>
