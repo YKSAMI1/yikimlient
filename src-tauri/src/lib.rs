@@ -398,11 +398,9 @@ pub fn run() {
                 // BELLEK: yalnız pencere gizli/küçültülmüş halde 30 saniye
                 // kaldığında çalışma kümesini bir kez boşalt.
                 bellek::basla(win.clone());
-                #[cfg(target_os = "windows")]
-                {
-                    // Windows 11 Mica efekti — desteklenmiyorsa sessizce geç
-                    let _ = window_vibrancy::apply_mica(&win, None);
-                }
+                // NOT (performans): Windows 11 Mica arka plan efekti kaldırıldı.
+                // Pencere opak olduğu için görünür bir katkısı yoktu; DWM'nin
+                // arka plan bulanıklığını sürekli hesaplamasına yol açıyordu.
                 let _ = win.show();
                 // İletişim oturum jtonu (adres ayarlıysa).
                 iletisim::basla(app.handle().clone());

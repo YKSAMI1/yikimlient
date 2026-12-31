@@ -651,6 +651,27 @@
 }
 .md-grow { flex: 1; }
 .md-meta { white-space: nowrap; }
+.md-discord {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid rgba(88, 101, 242, 0.55);
+  border-radius: var(--radius-pill);
+  background: rgba(88, 101, 242, 0.16);
+  color: #c7ccff;
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.md-discord svg { width: 13px; height: 13px; flex-shrink: 0; }
+.md-discord:hover { background: #5865f2; border-color: #5865f2; color: #fff; }
 .md-meta b {
   color: var(--text-dim);
   font-weight: 600;

@@ -306,7 +306,8 @@ pub fn basla() {
         return;
     }
     std::thread::spawn(|| loop {
-        std::thread::sleep(std::time::Duration::from_secs(15));
+        // Performans: 15 sn yerine 30 sn (boşta uyanma sayısı yarıya iner).
+        std::thread::sleep(std::time::Duration::from_secs(30));
         let istek = match ISTEK.lock() {
             Ok(i) => i.clone(),
             Err(_) => continue,

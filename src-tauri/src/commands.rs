@@ -4613,10 +4613,15 @@ fn write_catalog_response(inst_dir: &std::path::Path, id: i64, source: &str, hea
     let _ = std::fs::write(&resp_path, out);
 }
 
-pub fn spawn_catalog_watcher(_app: tauri::AppHandle) {
+pub fn spawn_catalog_watcher(app: tauri::AppHandle) {
     tauri::async_runtime::spawn(async move {
         loop {
-            tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+            // Oyun kapalıyken oyun içi istek dosyası oluşamaz: seyrek tara.
+            let oyun = {
+                use tauri::Manager;
+                app.state::<crate::AppState>().oyun_var().await
+            };
+            tokio::time::sleep(std::time::Duration::from_millis(if oyun { 700 } else { 4000 })).await;
             let dir = crate::core::instances_dir();
             let Ok(entries) = std::fs::read_dir(&dir) else { continue };
             for entry in entries.flatten() {

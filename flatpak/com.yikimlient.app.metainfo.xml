@@ -20,6 +20,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.10.63" date="2026-12-31">
+      <description>
+        <p>Pelerin kartları eşit boyutta, alt barda Discord davet butonu; launcher arka plan döngüleri ve ağ istekleri azaltılarak Windows ve Linux'ta daha hafif hale getirildi.</p>
+      </description>
+    </release>
     <release version="0.10.62" date="2026-12-31">
       <description>
         <p>Lite FPS kaldırıldı ve emekli modlar temizleniyor; YIKIM zorunlu bağımlılıkları otomatik kuruluyor; hazır mod paketi varsayılan kapalı; güvenlik ve arayüz düzeltmeleri.</p>

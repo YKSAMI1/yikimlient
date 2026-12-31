@@ -153,10 +153,13 @@ pub fn rol_yoklamayi_baslat(app: tauri::AppHandle) {
         // Açılışta hesap/oturum otursun; ilk tur 2 sn sonra.
         // Bot rolü/etiketi algıladığı an launcher'a yansısın diye sık yoklama
         // (v0.10.53: 10 sn ilk gecikme + 5 sn döngü "geç geldi" şikâyetiydi).
-        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        // Performans: 1.5 sn'lik sık yoklama (dakikada 40 istek) 60 sn'ye indirildi.
+        // Pencere odaklanınca arayüz zaten anında taze soruyor; rol değişimi
+        // acil değil. İlk tur 5 sn sonra (açılış/oturum oturması için).
+        tokio::time::sleep(std::time::Duration::from_secs(5)).await;
         loop {
             rol_kilidini_yokla(Some(&app)).await;
-            tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+            tokio::time::sleep(std::time::Duration::from_secs(60)).await;
         }
     });
 }

@@ -72,6 +72,7 @@ export function renderArkadaslar(root: HTMLElement): void {
       window.clearInterval(sayac);
       return;
     }
+    if (document.hidden) return; // arka planda sosyal isteği atma
     yukle(root, true);
   }, 15_000);
 }

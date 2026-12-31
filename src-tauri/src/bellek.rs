@@ -164,7 +164,8 @@ pub fn basla(win: tauri::WebviewWindow) {
         let mut bu_gizlenmede_bosaltti = false;
         let mut son_kayit = std::time::Instant::now();
         loop {
-            std::thread::sleep(std::time::Duration::from_secs(5));
+            // Performans: pencere durumu için 15 sn'de bir uyanmak yeterli.
+            std::thread::sleep(std::time::Duration::from_secs(15));
             let gorunur = win.is_visible().unwrap_or(true);
             let kucultulmus = win.is_minimized().unwrap_or(false);
             if gorunur && !kucultulmus {
