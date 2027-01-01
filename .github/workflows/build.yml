@@ -24,15 +24,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: npm
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Rust cache
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
+      # Not: swatinem/rust-cache kaldirildi (ref basina ~500 MB cache -> depolama limiti asimi).
 
       - name: Install Linux dependencies
         run: |
