@@ -1,61 +1,61 @@
 {
-  "generatedAt": "2026-12-28T20:49:46Z",
-  "modVersion": "2.0.0",
+  "generatedAt": "2027-01-01T00:00:00Z",
+  "modVersion": "2.5.5",
   "mods": [
     {
       "mcVersion": "1.21",
       "adapter": "legacy",
-      "file": "yikimlient-2.0.0+1.21.jar"
+      "file": "yikimlient-2.5.5+1.21.jar"
     },
     {
       "mcVersion": "1.21.1",
       "adapter": "legacy",
-      "file": "yikimlient-2.0.0+1.21.1.jar"
+      "file": "yikimlient-2.5.5+1.21.1.jar"
     },
     {
       "mcVersion": "1.21.2",
       "adapter": "legacy2",
-      "file": "yikimlient-2.0.0+1.21.2.jar"
+      "file": "yikimlient-2.5.5+1.21.2.jar"
     },
     {
       "mcVersion": "1.21.3",
       "adapter": "legacy2",
-      "file": "yikimlient-2.0.0+1.21.3.jar"
+      "file": "yikimlient-2.5.5+1.21.3.jar"
     },
     {
       "mcVersion": "1.21.4",
       "adapter": "hybrid",
-      "file": "yikimlient-2.0.0+1.21.4.jar"
+      "file": "yikimlient-2.5.5+1.21.4.jar"
     },
     {
       "mcVersion": "1.21.5",
       "adapter": "hybrid5",
-      "file": "yikimlient-2.0.0+1.21.5.jar"
+      "file": "yikimlient-2.5.5+1.21.5.jar"
     },
     {
       "mcVersion": "1.21.6",
       "adapter": "mid",
-      "file": "yikimlient-2.0.0+1.21.6.jar"
+      "file": "yikimlient-2.5.5+1.21.6.jar"
     },
     {
       "mcVersion": "1.21.7",
       "adapter": "mid",
-      "file": "yikimlient-2.0.0+1.21.7.jar"
+      "file": "yikimlient-2.5.5+1.21.7.jar"
     },
     {
       "mcVersion": "1.21.8",
       "adapter": "mid",
-      "file": "yikimlient-2.0.0+1.21.8.jar"
+      "file": "yikimlient-2.5.5+1.21.8.jar"
     },
     {
       "mcVersion": "1.21.9",
       "adapter": "main",
-      "file": "yikimlient-2.0.0+1.21.9.jar"
+      "file": "yikimlient-2.5.5+1.21.9.jar"
     },
     {
       "mcVersion": "1.21.10",
       "adapter": "main",
-      "file": "yikimlient-2.0.0+1.21.10.jar"
+      "file": "yikimlient-2.5.5+1.21.10.jar"
     },
     {
       "mcVersion": "1.21.11",
