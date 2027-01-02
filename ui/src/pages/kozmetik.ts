@@ -38,6 +38,7 @@ import {
   elitraSablonu,
   icBolge,
 } from "../sahne/kozmetik-pafta";
+import { PELERIN_SEKILLERI, pelerinSekli, pelerinMaskesiGecerli } from "../sahne/pelerin-sekilleri";
 
 type Tur = "pelerin" | "kanat";
 
@@ -163,6 +164,33 @@ function kozmetikDegisti(): void {
 
 /** Elitra boşken gösterilen vanilla benzeri hayalet doku (kaydedilmez). */
 const ELITRA_SABLON = elitraSablonu();
+
+/** Pelerin silueti maskesinin (22×17) elitra görünen yüzündeki (36,2 10×20) biti.
+ *
+ *  Eşleme en-yakın-komşudur: sx=round(lx*21/9), sy=round(ly*16/19). Görünen
+ *  yüzün dışındaki tüm atlas pikselleri saydamdır (false). Rust tarafındaki
+ *  `elytra_sekil_maskele` aynı eşlemeyi kullanır. */
+function kanatMaskeBit(x: number, y: number, maske: string): boolean {
+  const lx = x - 36;
+  const ly = y - 2;
+  if (lx < 0 || lx >= 10 || ly < 0 || ly >= 20) return false;
+  const sx = Math.round((lx * 21) / 9);
+  const sy = Math.round((ly * 16) / 19);
+  return maske.charAt(sy * 22 + sx) === "1";
+}
+
+/** Elitra atlasının (64×32) piksel maskesi: pelerin seçiliyse onun silueti,
+ *  değilse mevcut vanilla elytra silueti. */
+function kanatPikselMaskesi(maske: string | null): boolean[] {
+  const d: boolean[] = new Array(ATLAS_PIKSEL).fill(false);
+  for (let y = 0; y < KOZ_Y; y++) {
+    for (let x = 0; x < KOZ_G; x++) {
+      const i = y * KOZ_G + x;
+      d[i] = maske ? kanatMaskeBit(x, y, maske) : !!ELITRA_SABLON[i];
+    }
+  }
+  return d;
+}
 
 const kacis = (s: string): string =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
@@ -2000,13 +2028,14 @@ async function fotografUygula(
   hd: boolean,
   ayna = false,
   don = 0,
+  sekil: string | null = null,
 ): Promise<void> {
   silmeIstegi[tur] = false;
   const pafta = hdPafta(resim, sec, tur, duz, hd, ayna, don);
   const b64 = await tuvalB64(pafta);
   let sonuc: { kurulum: number; yuklendi: boolean; hata: string; genislik: number; yukseklik: number };
   try {
-    sonuc = (await invoke("cmd_kozmetik_fotograf", { tur, png: b64, duz })) as typeof sonuc;
+    sonuc = (await invoke("cmd_kozmetik_fotograf", { tur, png: b64, duz, sekil })) as typeof sonuc;
   } catch (e) {
     // ESKİ LAUNCHER (exe güncellenmemiş): HD komutu yok → 64×32'ye indirip
     // normal piksel kaydına düş. Böylece özellik bozuk görünmez.
@@ -2019,6 +2048,10 @@ async function fotografUygula(
     kg.imageSmoothingQuality = "high";
     kg.drawImage(pafta, 0, 0, KOZ_G, KOZ_Y);
     const yeni = atlasOku(kg);
+    if (tur === "kanat") {
+      const km = kanatPikselMaskesi(sekil);
+      for (let i = 0; i < ATLAS_PIKSEL; i++) if (!km[i]) yeni[i] = "";
+    }
     const p0 = hedef(tur);
     gecmis[tur].push(p0.slice());
     if (gecmis[tur].length > GERI_SINIR) gecmis[tur].shift();
@@ -2063,8 +2096,9 @@ async function fotografUygula(
       // yolunda unutulunca oyunda köşeler dolu dikdörtgen olarak görünüyor,
       // önizleme ise kanat biçimini gösteriyordu → WYSIWYG bozuluyordu.
       if (tur === "kanat") {
+        const km = kanatPikselMaskesi(sekil);
         for (let i = 0; i < ATLAS_PIKSEL; i++) {
-          if (!ELITRA_SABLON[i]) p2[i] = "";
+          if (!km[i]) p2[i] = "";
         }
       }
     }
@@ -2095,6 +2129,8 @@ function kirpPenceresi(root: HTMLElement, tur: Tur, resim: HTMLImageElement): vo
   // AYNA (yatay ters) ve DÖNDÜRME (90° adımlar) — çerçevenin İÇİNDE uygulanır.
   let ayna = false;
   let don = 0; // derece — fareyle serbest döndürme tutamacından gelir
+  // Seçili MİNECRAFT PELERİNİ (yalnız elitrada): silueti maske olur.
+  let pelerinId: string | null = null;
 
   const kat = document.createElement("div");
   kat.className = "kz-kirp";
@@ -2110,7 +2146,7 @@ function kirpPenceresi(root: HTMLElement, tur: Tur, resim: HTMLImageElement): vo
       </div>
       <div class="kz-kirp-govde">
         <canvas id="kz-kirp-c"></canvas>
-        <div class="kz-kirp-yan">
+        <div class="kz-kirp-yan${tur === "kanat" ? " genis" : ""}">
           <span class="kz-etiket">Oyunda görünecek</span>
           <canvas id="kz-kirp-on" width="${ana.w}" height="${ana.h}"></canvas>
           <p class="kz-kirp-not" id="kz-kirp-boyut">—</p>
@@ -2119,6 +2155,15 @@ function kirpPenceresi(root: HTMLElement, tur: Tur, resim: HTMLImageElement): vo
             <button class="seg-btn aktif" data-mod="normal">${turAd} şekli</button>
             <button class="seg-btn" data-mod="duz">Düz dikdörtgen</button>
           </div>
+          ${
+            tur === "kanat"
+              ? `<div class="kz-kirp-pelerin" id="kz-kirp-pelerin">
+            <span class="kz-etiket">Minecraft pelerinleri</span>
+            <input class="kz-pelerin-ara" id="kz-kirp-pelerin-ara" type="search" placeholder="Pelerin ara..." aria-label="Pelerin ara" autocomplete="off" />
+            <div class="kz-kirp-pelerinler" id="kz-kirp-pelerinler" role="listbox" aria-label="Minecraft pelerinleri"></div>
+          </div>`
+              : ""
+          }
           <p class="kz-kirp-not" id="kz-kirp-mod-not"></p>
           <span class="kz-etiket">Ayarlama</span>
           <div class="kz-kirp-mod" id="kz-kirp-ayar">
@@ -2187,6 +2232,12 @@ function kirpPenceresi(root: HTMLElement, tur: Tur, resim: HTMLImageElement): vo
     const kw = sec.w * ekran;
     const ust = ky - 26;
     return { x: kx + kw / 2, y: ust < 14 ? ky + 24 : ust };
+  };
+
+  /** Seçili pelerin şeklinin doğrulanmış 374 bitlik maskesi; yoksa null. */
+  const seciliMaske = (): string | null => {
+    const ps = pelerinSekli(pelerinId);
+    return ps && pelerinMaskesiGecerli(ps.maske) ? ps.maske : null;
   };
 
   const ciz = (): void => {
@@ -2269,13 +2320,14 @@ function kirpPenceresi(root: HTMLElement, tur: Tur, resim: HTMLImageElement): vo
       ag.imageSmoothingEnabled = false;
       ag.drawImage(pafta, yuz.x * kN, yuz.y * kN, pw, ph, 0, 0, pw, ph);
       if (tur === "kanat") {
-        // Vanilla elitra saydamlığı: oyunda boş kalan piksel önizlemede de boş.
+        // Elitra saydamlığı: seçili pelerin silueti ya da vanilla kanat şekli.
+        const km = kanatPikselMaskesi(seciliMaske());
         const veri = ag.getImageData(0, 0, pw, ph);
         for (let y = 0; y < ph; y++) {
           for (let x = 0; x < pw; x++) {
             const ix = yuz.x + Math.floor(x / kN);
             const iy = yuz.y + Math.floor(y / kN);
-            if (!ELITRA_SABLON[iy * KOZ_G + ix]) veri.data[(y * pw + x) * 4 + 3] = 0;
+            if (!km[iy * KOZ_G + ix]) veri.data[(y * pw + x) * 4 + 3] = 0;
           }
         }
         ag.putImageData(veri, 0, 0);
@@ -2377,17 +2429,91 @@ function kirpPenceresi(root: HTMLElement, tur: Tur, resim: HTMLImageElement): vo
 
   const modNotu = (): void => {
     if (!modNot) return;
+    const ps = pelerinSekli(pelerinId);
+    if (tur === "kanat" && ps) {
+      modNot.textContent = `${ps.ad} pelerininin silueti maske olur: fotoğraf bu şekle yerleşir, dışı saydam kalır.`;
+      return;
+    }
     modNot.textContent = duz
       ? "Sadece seçtiğin dikdörtgen yazılır. İç astar, yanlar ve alt şerit BOŞ kalır."
       : "Desen kumaşın tamamına oturur: iç astar aynası ve yan/üst/alt şeritler otomatik tamamlanır.";
   };
   modNotu();
 
+  // PELERİN GALERİSİ (yalnız elitra): resmî pelerinlerin silueti maske olur.
+  const pelerinKok = kat.querySelector<HTMLElement>("#kz-pelerinler");
+  const pelerinAra = kat.querySelector<HTMLInputElement>("#kz-kirp-pelerin-ara");
+  const pelerinSecimGuncelle = (): void => {
+    pelerinKok?.querySelectorAll<HTMLElement>("[data-pelerin]").forEach((x) => {
+      const seciliMi = x.dataset.pelerin === pelerinId;
+      x.classList.toggle("aktif", seciliMi);
+      x.setAttribute("aria-selected", seciliMi ? "true" : "false");
+    });
+  };
+  const pelerinKur = (): void => {
+    if (!pelerinKok) return;
+    const q = (pelerinAra?.value ?? "").toLocaleLowerCase("tr").trim();
+    pelerinKok.textContent = "";
+    let sonGrup = "";
+    let izgara: HTMLElement | null = null;
+    for (const p of PELERIN_SEKILLERI) {
+      const metin = `${p.ad} ${p.grup} ${p.id}`.toLocaleLowerCase("tr");
+      if (q && !metin.includes(q)) continue;
+      if (p.grup !== sonGrup) {
+        sonGrup = p.grup;
+        const bas = document.createElement("span");
+        bas.className = "kz-pelerin-grup";
+        bas.textContent = p.grup;
+        pelerinKok.appendChild(bas);
+        izgara = document.createElement("div");
+        izgara.className = "kz-pelerin-izgara";
+        pelerinKok.appendChild(izgara);
+      }
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "kz-pelerin-btn" + (p.id === pelerinId ? " aktif" : "");
+      b.dataset.pelerin = p.id;
+      b.title = p.ad;
+      b.setAttribute("role", "option");
+      b.setAttribute("aria-selected", p.id === pelerinId ? "true" : "false");
+      const im = document.createElement("img");
+      im.src = p.onizleme;
+      im.alt = "";
+      im.width = 20;
+      im.height = 32;
+      im.loading = "lazy";
+      im.draggable = false;
+      const ad = document.createElement("span");
+      ad.textContent = p.ad;
+      b.append(im, ad);
+      b.addEventListener("click", () => {
+        pelerinId = pelerinId === p.id ? null : p.id;
+        duz = false;
+        kat.querySelectorAll<HTMLElement>("[data-mod]").forEach((x) => x.classList.toggle("aktif", x.dataset.mod === "normal"));
+        pelerinSecimGuncelle();
+        modNotu();
+        ciz();
+      });
+      izgara?.appendChild(b);
+    }
+    if (!pelerinKok.childElementCount) {
+      const bos = document.createElement("p");
+      bos.className = "kz-kirp-not";
+      bos.textContent = "Aramaya uyan pelerin yok.";
+      pelerinKok.appendChild(bos);
+    }
+  };
+  pelerinAra?.addEventListener("input", pelerinKur);
+  pelerinKur();
+
   kat.querySelectorAll<HTMLElement>("[data-mod]").forEach((b) => {
     b.addEventListener("click", () => {
       duz = b.dataset.mod === "duz";
+      pelerinId = null;
+      pelerinSecimGuncelle();
       kat.querySelectorAll("[data-mod]").forEach((x) => x.classList.toggle("aktif", x === b));
       modNotu();
+      ciz();
     });
   });
   const ayarNotu = (): void => {
@@ -2442,7 +2568,7 @@ function kirpPenceresi(root: HTMLElement, tur: Tur, resim: HTMLImageElement): vo
     if (uygulaBtn.disabled) return;
     uygulaBtn.disabled = true;
     uygulaBtn.textContent = "Kaydediliyor…";
-    void fotografUygula(root, tur, resim, { ...sec }, duz, hd, ayna, don)
+    void fotografUygula(root, tur, resim, { ...sec }, duz, hd, ayna, don, tur === "kanat" ? seciliMaske() : null)
       .then(() => kapat())
       .catch((e) => {
         uygulaBtn.disabled = false;

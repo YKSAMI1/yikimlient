@@ -1540,6 +1540,53 @@ input.search-in.input, .search-in.input {
   border-color: color-mix(in srgb, var(--accent) 55%, transparent);
   color: var(--text);
 }
+/* Pelerin şekli galerisi (elitra kırpma penceresi): resmî Minecraft
+   pelerinlerinin ön yüz önizlemesi; seçilenin silueti maske olur. */
+.kz-kirp-yan.genis { width: 248px; }
+.kz-kirp-pelerin { display: flex; flex-direction: column; gap: 6px; }
+.kz-pelerin-ara {
+  width: 100%; padding: 5px 8px; font-size: 11.5px;
+  background: var(--bg1); color: var(--text);
+  border: 1px solid var(--hairline); border-radius: var(--radius-sm);
+  outline: none;
+}
+.kz-pelerin-ara::placeholder { color: var(--text-faint); }
+.kz-pelerin-ara:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.kz-kirp-pelerinler {
+  display: flex; flex-direction: column; gap: 4px;
+  max-height: 232px; overflow-y: auto; padding-right: 2px;
+  overscroll-behavior: contain;
+}
+.kz-pelerin-grup {
+  margin-top: 2px; font-size: 10px; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--text-faint);
+}
+.kz-pelerin-izgara { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.kz-pelerin-btn {
+  display: flex; align-items: center; gap: 6px;
+  min-width: 0; padding: 4px 6px;
+  background: var(--bg3); color: var(--text-dim);
+  border: 1px solid var(--hairline); border-radius: var(--radius-sm);
+  font-size: 10.5px; line-height: 1.2; text-align: left; cursor: pointer;
+}
+.kz-pelerin-btn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kz-pelerin-btn img {
+  display: block; flex: 0 0 auto; width: 20px; height: 32px;
+  image-rendering: pixelated; border-radius: 2px;
+  background: repeating-conic-gradient(var(--bg3) 0% 25%, var(--bg1) 0% 50%) 50% / 8px 8px;
+}
+.kz-pelerin-btn:hover { border-color: var(--text-faint); color: var(--text); }
+.kz-pelerin-btn.aktif {
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg3));
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  color: var(--text);
+}
+.kz-pelerin-btn:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 65%, transparent);
+  outline-offset: 1px;
+}
 .kz-kirp-piksel {
   display: inline-flex; align-items: center; gap: 6px;
   font-size: 11.5px; color: var(--text-dim); cursor: pointer;

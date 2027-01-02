@@ -823,6 +823,7 @@ pub async fn cmd_kozmetik_fotograf(
     tur: String,
     png: String,
     duz: Option<bool>,
+    sekil: Option<String>,
 ) -> Result<serde_json::Value, String> {
     // HD fotoğraf / maske yükleme de çizim kapısı: rolü sunucudan tazele.
     crate::guvenlik_komut::rol_tazele().await;
@@ -839,7 +840,15 @@ pub async fn cmd_kozmetik_fotograf(
     // "Düz dikdörtgen" gibi saydam alan bırakan paftalarda fotoğraf varsayılan
     // dokunun ÜZERİNE maske olarak biner (boş kalan yerlerde vanilla görünür).
     let veri = if ad == "elytra.png" {
-        crate::kozmetik::elytra_maskele(&ham).unwrap_or(ham)
+        // Pelerin şekli seçildiyse (374 bitlik maske) onun silueti uygulanır;
+        // aksi halde mevcut vanilya elytra maskesi (geriye uyumlu yol).
+        let secilen = sekil
+            .as_deref()
+            .filter(|m| crate::kozmetik::pelerin_maskesi_gecerli(m));
+        match secilen.and_then(|m| crate::kozmetik::elytra_sekil_maskele(&ham, m)) {
+            Some(maskeli) => maskeli,
+            None => crate::kozmetik::elytra_maskele(&ham).unwrap_or(ham),
+        }
     } else {
         // Pelerin: yalnız oyunda ARKADAN görünen yüzler yazılır — iç astar
         // (gövdeye bakan yüz) ve boş alan saydamlanır. Kullanıcı isteği:

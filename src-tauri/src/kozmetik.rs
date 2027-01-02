@@ -1014,6 +1014,53 @@ pub fn elytra_maskele(png: &[u8]) -> Option<Vec<u8>> {
     Some(veri)
 }
 
+/// Pelerin silueti maskesi (22×17, 374 karakter "0"/"1") geçerli mi?
+pub fn pelerin_maskesi_gecerli(ham: &str) -> bool {
+    ham.len() == 374 && ham.bytes().all(|b| b == b'0' || b == b'1')
+}
+
+/// Seçili Minecraft pelerininin siluetini elitraya maske yapar.
+///
+/// `maske` resmî pelerin dokusunun 22×17 (x=0..21, y=0..16) alfa silüetidir
+/// (satır satır "0"/"1"; bit y*22+x). Elitranın görünen yüzüne (atlas 36,2
+/// 10×20) en-yakın-komşu eşlemeyle uygulanır: sx=round(lx*21/9),
+/// sy=round(ly*16/19). Bu yüzün DIŞINDAKİ tüm atlas pikselleri saydamlanır.
+/// UI `kanatMaskeBit` aynı eşlemeyi kullanır; ikisi birlikte değiştirilmeli.
+///
+/// `png` HD olabilir (64N×32N). Maske geçersizse `None` döner (çağıran
+/// vanilya `elytra_maskele` yoluna düşer).
+pub fn elytra_sekil_maskele(png: &[u8], maske: &str) -> Option<Vec<u8>> {
+    if !pelerin_maskesi_gecerli(maske) {
+        return None;
+    }
+    let foto = image::load_from_memory(png).ok()?.to_rgba8();
+    let (g, y) = (foto.width(), foto.height());
+    if g < DOKU_G || y < DOKU_Y {
+        return None;
+    }
+    let bayt = maske.as_bytes();
+    let bit = |lx: u32, ly: u32| -> bool {
+        let sx = ((lx * 21 + 4) / 9) as usize;
+        let sy = ((ly * 16 + 9) / 19) as usize;
+        bayt[sy * 22 + sx] == b'1'
+    };
+    let mut cikti = foto;
+    for (px, py, piksel) in cikti.enumerate_pixels_mut() {
+        // Atlas 64×32 hücresi: (px*64/g, py*32/y) - HD ölçekten bağımsız.
+        let ax = px * DOKU_G / g;
+        let ay = py * DOKU_Y / y;
+        let gorunen = (36..46).contains(&ax) && (2..22).contains(&ay);
+        if !gorunen || !bit(ax - 36, ay - 2) {
+            piksel[3] = 0;
+        }
+    }
+    let mut veri: Vec<u8> = Vec::new();
+    image::codecs::png::PngEncoder::new(&mut veri)
+        .write_image(cikti.as_raw(), g, y, image::ExtendedColorType::Rgba8)
+        .ok()?;
+    Some(veri)
+}
+
 /// HD dokunun yanına yazılan 64×32 kopyanın dosya adı.
 fn kucuk_ad(ad: &str) -> String {
     match ad {
@@ -1661,5 +1708,96 @@ mod maske_testleri {
         assert_eq!(maske.get_pixel(10, 10)[3], 0, "bos alan bos kalmali");
         let dolu = maske.pixels().filter(|p| p[3] > 0).count();
         assert!(dolu > 500, "kanat dokusu olusmali, dolu={dolu}");
+    }
+
+    fn duz_png(g: u32, y: u32) -> Vec<u8> {
+        let foto = image::RgbaImage::from_pixel(g, y, image::Rgba([200, 60, 20, 255]));
+        let mut ham: Vec<u8> = Vec::new();
+        image::codecs::png::PngEncoder::new(&mut ham)
+            .write_image(foto.as_raw(), g, y, image::ExtendedColorType::Rgba8)
+            .unwrap();
+        ham
+    }
+
+    /// "Yuvarlak üst" pelerin maskesi (Migrator vb.): ilk satırın iki ucu boş.
+    fn yuvarlak_maske() -> String {
+        let mut m = String::from("0");
+        m.push_str(&"1".repeat(20));
+        m.push('0');
+        for _ in 0..16 {
+            m.push_str(&"1".repeat(22));
+        }
+        m
+    }
+
+    #[test]
+    fn pelerin_masksesi_gecerli() {
+        assert!(super::pelerin_maskesi_gecerli(&yuvarlak_maske()));
+        assert!(super::pelerin_maskesi_gecerli(&"1".repeat(374)));
+        assert!(!super::pelerin_maskesi_gecerli(""));
+        assert!(!super::pelerin_maskesi_gecerli(&"1".repeat(373)));
+        assert!(!super::pelerin_maskesi_gecerli(&"2".repeat(374)));
+    }
+
+    #[test]
+    fn sekil_maskesi_yuvarlak_ust_koseleri_kisar() {
+        let ham = duz_png(64, 32);
+        let cikti = super::elytra_sekil_maskele(&ham, &yuvarlak_maske()).expect("maske");
+        let img = image::load_from_memory(&cikti).unwrap().to_rgba8();
+        assert_eq!(img.dimensions(), (64, 32));
+        // Görünen yüz (36,2) 10×20: üst satırın iki ucu boş, ortası dolu.
+        assert_eq!(img.get_pixel(36, 2)[3], 0, "sol üst köşe saydam olmalı");
+        assert_eq!(img.get_pixel(45, 2)[3], 0, "sağ üst köşe saydam olmalı");
+        assert_eq!(img.get_pixel(40, 2)[3], 255, "üst orta dolu kalmalı");
+        assert_eq!(img.get_pixel(36, 3)[3], 255, "ikinci satır dolu");
+        assert_eq!(img.get_pixel(45, 21)[3], 255, "alt köşe dolu kalmalı");
+        // Görünen yüz dışı tamamen saydam (iç yüz, yanlar, sayfa dışı).
+        assert_eq!(img.get_pixel(24, 2)[3], 0, "iç yüz saydam olmalı");
+        assert_eq!(img.get_pixel(46, 2)[3], 0, "görünen yüz sağı saydam");
+        assert_eq!(img.get_pixel(0, 0)[3], 0, "atlas dışı saydam");
+        let dolu = img.pixels().filter(|p| p[3] > 0).count();
+        assert!(dolu > 150 && dolu < 200, "dolu piksel sayısı={dolu}");
+    }
+
+    #[test]
+    fn sekil_maskesi_tam_dikdortgen_ve_tek_kose() {
+        let ham = duz_png(64, 32);
+        // Tam dikdörtgen (Hero vb.): görünen yüzün tamamı dolu.
+        let tam = "1".repeat(374);
+        let img = image::load_from_memory(&super::elytra_sekil_maskele(&ham, &tam).unwrap())
+            .unwrap()
+            .to_rgba8();
+        for y in 2..22 {
+            for x in 36..46 {
+                assert_eq!(img.get_pixel(x, y)[3], 255, "({x},{y}) dolu olmalı");
+            }
+        }
+        assert_eq!(img.get_pixel(35, 2)[3], 0);
+        // Millionth Customer: yalnız sağ üst köşe boş.
+        let mut tek = String::from(&"1".repeat(21));
+        tek.push('0');
+        for _ in 0..16 {
+            tek.push_str(&"1".repeat(22));
+        }
+        let img2 = image::load_from_memory(&super::elytra_sekil_maskele(&ham, &tek).unwrap())
+            .unwrap()
+            .to_rgba8();
+        assert_eq!(img2.get_pixel(36, 2)[3], 255, "sol üst dolu");
+        assert_eq!(img2.get_pixel(45, 2)[3], 0, "sağ üst boş");
+        assert_eq!(img2.get_pixel(45, 3)[3], 255, "ikinci satır dolu");
+    }
+
+    #[test]
+    fn sekil_maskesi_hd_dokuda_olceklenir_ve_gecersizi_reddeder() {
+        let ham = duz_png(128, 64);
+        let cikti = super::elytra_sekil_maskele(&ham, &yuvarlak_maske()).unwrap();
+        let img = image::load_from_memory(&cikti).unwrap().to_rgba8();
+        assert_eq!(img.dimensions(), (128, 64));
+        assert_eq!(img.get_pixel(72, 4)[3], 0, "HD sol üst köşe saydam");
+        assert_eq!(img.get_pixel(90, 4)[3], 0, "HD sağ üst köşe saydam");
+        assert_eq!(img.get_pixel(80, 4)[3], 255, "HD üst orta dolu");
+        assert_eq!(img.get_pixel(72, 6)[3], 255, "HD ikinci satır dolu");
+        assert!(super::elytra_sekil_maskele(&ham, "abc").is_none());
+        assert!(super::elytra_sekil_maskele(&ham, &"1".repeat(373)).is_none());
     }
 }
