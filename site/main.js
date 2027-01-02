@@ -5,7 +5,6 @@
   const LATEST_API = `https://api.github.com/repos/${REPO}/releases/latest`;
   const LATEST_JSON = `https://github.com/${REPO}/releases/latest/download/latest.json`;
   const DOWNLOADS_JSON = `https://raw.githubusercontent.com/${REPO}/main/site/downloads.json`;
-  const KURULUM_API = "https://yikim-guvenlik.yikimlient.workers.dev/v1/kurulum";
   const RELEASES_API = `https://api.github.com/repos/${REPO}/releases?per_page=100`;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -75,6 +74,10 @@
     el.tabs.forEach((tab) => {
       const secili = tab.dataset.os === durum.os;
       tab.setAttribute("aria-selected", secili ? "true" : "false");
+    });
+    // Windows'a özel bölümler (SmartScreen rehberi) yalnız Windows seçiliyken görünür.
+    document.querySelectorAll("[data-os-only]").forEach((bolum) => {
+      bolum.hidden = bolum.dataset.osOnly !== durum.os;
     });
   }
 
@@ -244,11 +247,52 @@
     });
   });
 
+  // ---------------------------------------------------------------------------
+  // SmartScreen popup - Windows kurulumu tiklaninca hemen acilir
+  // ---------------------------------------------------------------------------
+  const ssModal = document.getElementById("ss-modal");
+  let ssSonOdak = null;
+
+  function ssAc() {
+    if (!ssModal || !ssModal.hidden) return;
+    ssSonOdak = document.activeElement;
+    ssModal.hidden = false;
+    document.body.classList.add("ss-modal-open");
+    const kapat = ssModal.querySelector(".ss-modal-close");
+    if (kapat && typeof kapat.focus === "function") kapat.focus();
+  }
+
+  function ssKapat() {
+    if (!ssModal || ssModal.hidden) return;
+    ssModal.hidden = true;
+    document.body.classList.remove("ss-modal-open");
+    if (ssSonOdak && typeof ssSonOdak.focus === "function") ssSonOdak.focus();
+  }
+
+  if (ssModal) {
+    ssModal.querySelectorAll("[data-ss-close]").forEach((dugme) => {
+      dugme.addEventListener("click", ssKapat);
+    });
+    document.addEventListener("keydown", (olay) => {
+      if (olay.key === "Escape" && !ssModal.hidden) ssKapat();
+    });
+  }
+
+  if (el.main) {
+    el.main.addEventListener("click", () => {
+      if (durum.os !== "windows") return;
+      const hedef = el.main.getAttribute("href") || "";
+      if (!hedef || hedef.startsWith("#")) return;
+      // Indirme baslar; hemen ardindan SmartScreen rehberi acilir.
+      ssAc();
+    });
+  }
+
   tabGuncelle();
   releaseYukle();
 
   // ---------------------------------------------------------------------------
-  // benzersiz kurulum sayısı (güvenlik Worker'ı /v1/kurulum)
+  // toplam indirme sayısı (.exe asset'lerinin GitHub indirme sayıları)
   // ---------------------------------------------------------------------------
   function sayiYaz(n) {
     if (!el.count || !el.number) return;
@@ -258,21 +302,44 @@
     el.count.textContent = "indirip bize katıldı — sen de katıl! 🧡";
   }
 
+  function kurulumMu(ad) {
+    const kucuk = String(ad || "").toLowerCase();
+    return kucuk.endsWith(".exe") || kucuk.endsWith(".appimage") || kucuk.endsWith(".deb");
+  }
+
+  async function apiIndirmeToplami() {
+    let toplam = 0;
+    let sayfa = 1;
+    while (sayfa <= 10) {
+      const veri = await zamanAsimliJson(`${RELEASES_API}&page=${sayfa}`, {
+        Accept: "application/vnd.github+json",
+      });
+      if (!Array.isArray(veri) || veri.length === 0) break;
+      for (const rel of veri) {
+        for (const asset of rel.assets || []) {
+          if (kurulumMu(asset.name)) toplam += Number(asset.download_count) || 0;
+        }
+      }
+      if (veri.length < 100) break;
+      sayfa++;
+    }
+    return toplam;
+  }
+
   async function indirmeSayisiYukle() {
     if (!el.count) return;
     try {
-      const veri = await zamanAsimliJson(KURULUM_API, { Accept: "application/json" });
-      const toplam = Number(veri.kurulum ?? veri.toplam ?? veri.count);
-      if (Number.isFinite(toplam) && toplam >= 0) {
-        sayiYaz(toplam);
-        return;
-      }
+      const veri = await zamanAsimliJson(DOWNLOADS_JSON, { Accept: "application/json" });
+      const toplam = Number.isFinite(Number(veri.total))
+        ? Number(veri.total)
+        : (Number(veri.windows) || 0) + (Number(veri.linux) || 0);
+      sayiYaz(toplam);
+      return;
     } catch (hata) {
-      // Worker ucu alınamadıysa statik yedeğe düş
+      // raw dosya alınamadıysa GitHub API'den hesapla
     }
     try {
-      const veri = await zamanAsimliJson(DOWNLOADS_JSON, { Accept: "application/json" });
-      sayiYaz(Number(veri.total));
+      sayiYaz(await apiIndirmeToplami());
     } catch (hata) {
       // sessizce geç; sayaç boş kalır
     }

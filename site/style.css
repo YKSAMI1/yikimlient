@@ -805,3 +805,157 @@ code {
   .js .reveal { opacity: 1; transform: none; }
   #bg-canvas, .cursor-glow { display: none; }
 }
+
+/* ---------- Windows SmartScreen bölümü ---------- */
+.ss-section { padding-top: 70px; padding-bottom: 70px; }
+.ss-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 28px;
+  align-items: start;
+}
+.ss-shot { margin: 0; }
+.ss-shot .shot-frame { max-width: 460px; }
+.ss-shot figcaption {
+  padding: 12px 4px 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+.ss-shot figcaption strong { color: var(--text); }
+.ss-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 12px;
+  counter-reset: none;
+}
+.ss-steps li {
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+.ss-steps li strong { color: var(--text); display: block; margin-bottom: 4px; }
+.ss-steps code {
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--orange-2);
+  word-break: break-word;
+}
+.ss-links { margin-top: 22px; }
+@media (max-width: 820px) {
+  .ss-grid { grid-template-columns: 1fr; }
+  .ss-shot .shot-frame { max-width: 100%; }
+}
+
+[data-os-only][hidden] { display: none !important; }
+
+/* ---------- SmartScreen popup ---------- */
+body.ss-modal-open { overflow: hidden; }
+.ss-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.ss-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 4, 7, 0.78);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.ss-modal-card {
+  position: relative;
+  width: min(760px, 100%);
+  max-height: min(88vh, 760px);
+  overflow-y: auto;
+  padding: 26px 26px 22px;
+  border: 1px solid var(--line-strong);
+  border-radius: 22px;
+  background: var(--panel-strong);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 122, 24, 0.08);
+  animation: ss-modal-in 0.22s ease-out;
+}
+@keyframes ss-modal-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.ss-modal-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.ss-modal-close:hover { background: rgba(255, 255, 255, 0.1); }
+.ss-modal-head { padding-right: 44px; }
+.ss-modal-head h3 {
+  margin: 6px 0 8px;
+  font-size: clamp(1.25rem, 2.6vw, 1.6rem);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.ss-modal-head p {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+.ss-modal-head strong { color: var(--text); }
+.ss-modal-body {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 18px;
+  align-items: start;
+}
+.ss-modal-shot {
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.ss-modal-shot img { width: 100%; border-radius: 10px; }
+.ss-modal-shot figcaption {
+  padding: 10px 2px 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+.ss-modal-shot figcaption strong { color: var(--text); }
+.ss-modal-body .ss-steps { gap: 10px; }
+.ss-modal-body .ss-steps li { padding: 12px 14px; font-size: 0.86rem; }
+.ss-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+@media (max-width: 640px) {
+  .ss-modal { padding: 12px; }
+  .ss-modal-card { padding: 20px 16px 16px; border-radius: 18px; }
+  .ss-modal-body { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ss-modal-card { animation: none; }
+}
