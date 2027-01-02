@@ -119,35 +119,6 @@
       </div>
     </div>
 
-    <!-- WINDOWS SMARTSCREEN -->
-    <section class="section ss-section" id="smartscreen" data-os-only="windows">
-      <div class="section-head reveal">
-        <span class="eyebrow">Windows kurulumu</span>
-        <h2>SmartScreen uyarısı çıkarsa<br /><span class="grad-text">ne yapmalısın?</span></h2>
-        <p>Launcher'ın her yeni sürümü henüz Microsoft'un tanınmış yayıncı imzasıyla imzalanmadığı
-          için Windows Defender SmartScreen ilk açılışta <strong>"Windows kişisel bilgisayarınızı korudu"</strong>
-          ekranını gösterebilir. Bu bir virüs uyarısı değil; imzasız ve yeni bir dosya olduğu için çıkar.</p>
-      </div>
-      <div class="ss-grid">
-        <figure class="ss-shot reveal">
-          <div class="shot-frame">
-            <img src="shots/smartscreen.webp" alt="Windows Defender SmartScreen uyarısı: 'Windows kişisel bilgisayarınızı korudu' ekranı, Ek bilgi bağlantısı ve Çalıştırma düğmesi" loading="lazy" />
-          </div>
-          <figcaption>Uyarı ekranının ilk hali: <strong>Ek bilgi</strong>'ye tıkla, sonra <strong>Yine de çalıştır</strong>'ı seç.</figcaption>
-        </figure>
-        <ol class="ss-steps reveal">
-          <li><strong>1. "Ek bilgi" bağlantısına tıkla.</strong> Pencerenin sol üst tarafında, açıklama metninin altındadır.</li>
-          <li><strong>2. "Yine de çalıştır" düğmesine bas.</strong> Ek bilgi açılınca "Çalıştırma" düğmesinin yanında belirir. Böylece kurulum başlar.</li>
-          <li><strong>3. "Çalıştırma" dersen ne olur?</strong> Launcher açılmaz, indirme iptal olur. Dosyayı tekrar indir ve 1–2. adımları uygula.</li>
-          <li><strong>4. Dosyayı doğrula.</strong> Kurulumu yalnızca resmî GitHub sürüm sayfasından indir. İstersen PowerShell'de
-            <code>Get-FileHash .\YIKIMLient_*.exe -Algorithm SHA256</code> ile kontrol edebilirsin; değer sürüm notundaki SHA-256 ile aynı olmalı.</li>
-        </ol>
-      </div>
-      <div class="ss-links reveal">
-        <a class="btn btn-ghost" href="https://github.com/YKSAMI1/yikimlient/releases/latest" target="_blank" rel="noopener">Resmî GitHub sürümü ↗</a>
-      </div>
-    </section>
-
     <!-- HERKESE AÇIK -->
     <section class="section" id="herkese-acik">
       <div class="section-head reveal">
@@ -361,30 +332,28 @@
     </div>
   </footer>
 
-  <!-- SMARTSCREEN POPUP: Windows kurulumu indirilince hemen gosterilir -->
+  <!-- SMARTSCREEN POPUP: Windows kurulumu indirilince hemen acilir -->
   <div class="ss-modal" id="ss-modal" hidden>
     <div class="ss-modal-backdrop" data-ss-close></div>
     <div class="ss-modal-card" role="dialog" aria-modal="true" aria-labelledby="ss-modal-title" aria-describedby="ss-modal-desc">
       <button class="ss-modal-close" type="button" aria-label="Kapat" data-ss-close>&times;</button>
       <div class="ss-modal-head">
         <span class="eyebrow">Windows kurulumu</span>
-        <h3 id="ss-modal-title">SmartScreen uyarısı çıkarsa <span class="grad-text">ne yapmalısın?</span></h3>
-        <p id="ss-modal-desc">Launcher'ın yeni sürümü henüz Microsoft'un tanınmış yayıncı imzasıyla imzalanmadığı için Windows Defender SmartScreen ilk açılışta <strong>"Windows kişisel bilgisayarınızı korudu"</strong> ekranını gösterebilir. Bu bir virüs uyarısı değildir; imzasız ve yeni bir dosya olduğu için çıkar.</p>
+        <h3 id="ss-modal-title">Kurulum başlarken <span class="grad-text">SmartScreen uyarısı</span> çıkarsa</h3>
+        <p id="ss-modal-desc">Launcher'ın yeni sürümü henüz Microsoft tarafından imzalanmadığı için Windows Defender SmartScreen <strong>"Windows kişisel bilgisayarınızı korudu"</strong> ekranını gösterebilir. Bu bir virüs uyarısı değildir.</p>
       </div>
       <div class="ss-modal-body">
         <figure class="ss-modal-shot">
-          <img src="shots/smartscreen.webp" alt="Windows Defender SmartScreen uyarısı: 'Windows kişisel bilgisayarınızı korudu' ekranı, Ek bilgi bağlantısı ve Çalıştırma düğmesi" loading="lazy" />
-          <figcaption>Uyarı ekranı: önce <strong>Ek bilgi</strong>'ye tıkla, sonra <strong>Yine de çalıştır</strong>'ı seç.</figcaption>
+          <img src="shots/smartscreen-ekbilgi.webp" alt="SmartScreen uyarı ekranı: Ek bilgi bağlantısını gösteren ok işareti" loading="lazy" />
         </figure>
         <ol class="ss-steps">
-          <li><strong>1. "Ek bilgi" bağlantısına tıkla.</strong> Pencerenin sol üst tarafında, açıklama metninin altındadır.</li>
-          <li><strong>2. "Yine de çalıştır" düğmesine bas.</strong> Ek bilgi açılınca "Çalıştırma" düğmesinin yanında belirir. Böylece kurulum başlar.</li>
-          <li><strong>3. "Çalıştırma" dersen ne olur?</strong> Launcher açılmaz. Dosyayı tekrar indir ve 1-2. adımları uygula.</li>
+          <li><strong>1. Ok işaretli "Ek bilgi" bağlantısına bas.</strong></li>
+          <li><strong>2. Altta çıkan "Yine de çalıştır" tuşuna bas.</strong> Kurulum böyle başlar.</li>
+          <li><strong>3. "Çalıştırma" dersen</strong> launcher açılmaz; dosyayı tekrar indir ve 1-2. adımları uygula.</li>
         </ol>
       </div>
       <div class="ss-modal-actions">
-        <button class="btn btn-primary" type="button" data-ss-close>Anladım, devam et</button>
-        <a class="btn btn-ghost" href="#smartscreen" data-ss-close>Tam rehber</a>
+        <button class="btn btn-primary" type="button" data-ss-close>Anladım, kapat</button>
       </div>
     </div>
   </div>

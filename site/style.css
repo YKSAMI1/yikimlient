@@ -403,7 +403,7 @@ button { font: inherit; }
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 12px;
-  width: min(760px, 100%);
+  width: min(680px, 100%);
   margin: 34px auto 0;
 }
 .stat {
@@ -924,7 +924,7 @@ body.ss-modal-open { overflow: hidden; }
 .ss-modal-head strong { color: var(--text); }
 .ss-modal-body {
   display: grid;
-  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr);
   gap: 18px;
   align-items: start;
 }
@@ -935,7 +935,7 @@ body.ss-modal-open { overflow: hidden; }
   border-radius: 16px;
   background: rgba(255, 255, 255, 0.03);
 }
-.ss-modal-shot img { width: 100%; border-radius: 10px; }
+.ss-modal-shot img { width: 100%; max-width: 280px; height: auto; margin: 0 auto; border-radius: 10px; }
 .ss-modal-shot figcaption {
   padding: 10px 2px 0;
   color: var(--muted);
